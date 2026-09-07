@@ -1455,7 +1455,10 @@ def install_actions(
 
             PrefixData._cache_.clear()
 
-            solver_backend = context.plugin_manager.get_cached_solver_backend()
+            # Include the configured solver in the cache key after context resets.
+            solver_backend = context.plugin_manager.get_cached_solver_backend(
+                context.solver
+            )
             solver = solver_backend(prefix, channels, subdirs, specs_to_add=mspecs)
             # Give the solver its own index without realizing the cached records.
             solver._index = copy(index)
