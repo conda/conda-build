@@ -994,6 +994,16 @@ def path2url(path):
 
 def get_stdlib_dir(prefix, py_ver):
     if on_win:
+        record = _get_python_record(prefix)
+        files = {Path(path.replace("\\", "/")) for path in getattr(record, "files", ())}
+        stdlib_dirs = {
+            path.parent
+            for path in files
+            if path.name == "os.py"
+            and path.parent / "encodings" / "__init__.py" in files
+        }
+        if len(stdlib_dirs) == 1:
+            return str(Path(prefix) / stdlib_dirs.pop())
         if VersionOrder(py_ver) >= VersionOrder("3.15"):
             return os.path.join(prefix, "lib", "python")
         return os.path.join(prefix, "Lib")
@@ -1005,18 +1015,22 @@ def get_stdlib_dir(prefix, py_ver):
     return os.path.join(lib_dir, f"python{py_ver}")
 
 
+def _get_python_record(prefix):
+    if not prefix or not isdir(prefix):
+        return None
+    try:
+        return PrefixData(str(prefix)).get("python", default=None)
+    except CondaError:
+        return None
+
+
 def _get_python_site_packages_path(prefix):
     """The ``python_site_packages_path`` recorded for the python installed in ``prefix``.
 
     Returns ``None`` when there is no prefix, no python in it, or a python old
     enough not to record the field.
     """
-    if not prefix or not isdir(prefix):
-        return None
-    try:
-        record = PrefixData(str(prefix)).get("python", default=None)
-    except CondaError:
-        return None
+    record = _get_python_record(prefix)
     return getattr(record, "python_site_packages_path", None) or None
 
 
@@ -1028,6 +1042,8 @@ def get_site_packages(prefix, py_ver):
     # https://github.com/conda-forge/cfep/blob/main/cfep-27.md
     if site_packages_path := _get_python_site_packages_path(prefix):
         return os.path.join(prefix, *site_packages_path.split("/"))
+    if on_win:
+        return os.path.join(prefix, "Lib", "site-packages")
     return os.path.join(get_stdlib_dir(prefix, py_ver), "site-packages")
 
 

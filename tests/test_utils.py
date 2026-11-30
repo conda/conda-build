@@ -27,7 +27,11 @@ def test_get_site_packages():
     assert site_packages == crazy_path
 
 
-def _write_python_record(prefix: Path, site_packages_path: str | None) -> None:
+def _write_python_record(
+    prefix: Path,
+    site_packages_path: str | None,
+    files: list[str] | None = None,
+) -> None:
     """Install a fake python into ``prefix`` so PrefixData can read it back."""
     (prefix / "conda-meta").mkdir(parents=True, exist_ok=True)
     record = {
@@ -38,7 +42,7 @@ def _write_python_record(prefix: Path, site_packages_path: str | None) -> None:
         "channel": "conda-forge",
         "subdir": "noarch",
         "fn": "python-3.15.0-h1234567_0_cp315.conda",
-        "files": [],
+        "files": list(files or ()),
         "paths_data": {"paths_version": 1, "paths": []},
     }
     if site_packages_path is not None:
@@ -69,8 +73,11 @@ def test_get_site_packages_honors_python_record(
     )
 
 
-def test_get_site_packages_falls_back_without_python_record(tmp_path: Path) -> None:
-    """Pythons predating the field, and prefixes without python, keep the old layout."""
+def test_get_site_packages_falls_back_without_python_record(
+    tmp_path: Path, mocker
+) -> None:
+    """Non-Windows pythons predating the field keep the stdlib-derived site-packages."""
+    mocker.patch.object(utils, "on_win", False)
     _write_python_record(tmp_path, None)
     PrefixData._cache_.clear()
 
@@ -97,22 +104,49 @@ def test_get_stdlib_dir_windows_py315_plus(mocker):
     assert utils.get_stdlib_dir("/prefix", "3.14") == os.path.join("/prefix", "Lib")
 
 
-def test_get_site_packages_windows_fallback_py315_plus(tmp_path: Path, mocker):
-    """Windows Python >=3.15 falls back to lib/python/site-packages without python record."""
+@pytest.mark.parametrize(
+    ("files", "expected"),
+    [
+        (["Lib/os.py", "Lib/encodings/__init__.py"], ("Lib",)),
+        (["lib/python/os.py", "lib/python/encodings/__init__.py"], ("lib", "python")),
+    ],
+)
+def test_get_stdlib_dir_windows_uses_python_record(
+    tmp_path: Path, mocker, files: list[str], expected: tuple[str, ...]
+) -> None:
+    """The stdlib location comes from the installed python, not the version."""
+    mocker.patch.object(utils, "on_win", True)
+    _write_python_record(tmp_path, None, files=files)
+    PrefixData._cache_.clear()
+
+    assert utils.get_stdlib_dir(tmp_path, "3.15") == os.path.join(tmp_path, *expected)
+
+
+def test_get_stdlib_dir_windows_ignores_unrelated_os_py(tmp_path: Path, mocker) -> None:
+    """An unrelated os.py must not be mistaken for the standard library."""
+    mocker.patch.object(utils, "on_win", True)
+    _write_python_record(
+        tmp_path,
+        None,
+        files=["Lib/pkg/os.py", "Lib/encodings/__init__.py"],
+    )
+    PrefixData._cache_.clear()
+
+    assert utils.get_stdlib_dir(tmp_path, "3.15") == os.path.join(
+        tmp_path, "lib", "python"
+    )
+
+
+@pytest.mark.parametrize("py_ver", ["3.14", "3.15", "3.16"])
+def test_get_site_packages_windows_uses_lib_without_record(
+    tmp_path: Path, mocker, py_ver: str
+) -> None:
+    """CEP-17 keeps Lib/site-packages on Windows when the field is missing."""
     mocker.patch.object(utils, "on_win", True)
     _write_python_record(tmp_path, None)
     PrefixData._cache_.clear()
 
-    # Python 3.15+
-    assert utils.get_site_packages(tmp_path, "3.15") == os.path.join(
-        tmp_path, "lib", "python", "site-packages"
-    )
-    assert utils.get_site_packages(tmp_path, "3.16") == os.path.join(
-        tmp_path, "lib", "python", "site-packages"
-    )
-
-    # Python 3.14 (regression: unchanged)
-    assert utils.get_site_packages(tmp_path, "3.14") == os.path.join(
+    assert utils.get_site_packages(tmp_path, py_ver) == os.path.join(
         tmp_path, "Lib", "site-packages"
     )
 
