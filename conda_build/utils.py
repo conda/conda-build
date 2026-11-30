@@ -994,16 +994,34 @@ def path2url(path):
 
 def get_stdlib_dir(prefix, py_ver):
     if on_win:
-        lib_dir = os.path.join(prefix, "Lib")
-    else:
-        lib_dir = os.path.join(prefix, "lib")
-        python_folder = glob(os.path.join(lib_dir, "python?.*"), recursive=True)
-        python_folder = sorted(filterfalse(islink, python_folder))
-        if python_folder:
-            lib_dir = os.path.join(lib_dir, python_folder[0])
-        else:
-            lib_dir = os.path.join(lib_dir, f"python{py_ver}")
-    return lib_dir
+        record = _get_python_record(prefix)
+        files = {Path(path.replace("\\", "/")) for path in getattr(record, "files", ())}
+        stdlib_dirs = {
+            path.parent
+            for path in files
+            if path.name == "os.py"
+            and path.parent / "encodings" / "__init__.py" in files
+        }
+        if len(stdlib_dirs) == 1:
+            return str(Path(prefix) / stdlib_dirs.pop())
+        if VersionOrder(py_ver) >= VersionOrder("3.15"):
+            return os.path.join(prefix, "lib", "python")
+        return os.path.join(prefix, "Lib")
+    lib_dir = os.path.join(prefix, "lib")
+    python_folder = glob(os.path.join(lib_dir, "python?.*"), recursive=True)
+    python_folder = sorted(filterfalse(islink, python_folder))
+    if python_folder:
+        return os.path.join(lib_dir, python_folder[0])
+    return os.path.join(lib_dir, f"python{py_ver}")
+
+
+def _get_python_record(prefix):
+    if not prefix or not isdir(prefix):
+        return None
+    try:
+        return PrefixData(str(prefix)).get("python", default=None)
+    except CondaError:
+        return None
 
 
 def _get_python_site_packages_path(prefix):
@@ -1012,12 +1030,7 @@ def _get_python_site_packages_path(prefix):
     Returns ``None`` when there is no prefix, no python in it, or a python old
     enough not to record the field.
     """
-    if not prefix or not isdir(prefix):
-        return None
-    try:
-        record = PrefixData(str(prefix)).get("python", default=None)
-    except CondaError:
-        return None
+    record = _get_python_record(prefix)
     return getattr(record, "python_site_packages_path", None) or None
 
 
@@ -1029,6 +1042,8 @@ def get_site_packages(prefix, py_ver):
     # https://github.com/conda-forge/cfep/blob/main/cfep-27.md
     if site_packages_path := _get_python_site_packages_path(prefix):
         return os.path.join(prefix, *site_packages_path.split("/"))
+    if on_win:
+        return os.path.join(prefix, "Lib", "site-packages")
     return os.path.join(get_stdlib_dir(prefix, py_ver), "site-packages")
 
 

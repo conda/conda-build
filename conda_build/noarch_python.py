@@ -154,7 +154,7 @@ def transform(m, files, prefix):
 
     # Write the package metadata, and bumper with code for linking
     with open(join(prefix, "link.py"), "w") as fo:
-        fo.write("DATA = ")
+        fo.write("from __future__ import annotations\n\nDATA = ")
         json.dump(d, fo, indent=2, sort_keys=True)
         fo.write("\n## END DATA\n\n")
-        fo.write(link_code)
+        fo.write(link_code.replace("from __future__ import annotations\n", "", 1))
