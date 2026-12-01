@@ -53,7 +53,7 @@ repos:
         files: \.py$
         args: [--license-filepath, .github/disclaimer.txt, --no-extra-eol]
   - repo: https://github.com/asottile/blacken-docs
-    rev: dda8db18cfc68df532abf33b185ecd12d5b7b326 # frozen: 1.20.0
+    rev: 747ea8f09d32450954f378aa0ab083216822c379 # frozen: 1.21.0
     hooks:
       # auto format Python codes within docstrings
       - id: blacken-docs
@@ -84,6 +84,7 @@ repos:
           - auto
         exclude: |
           (?x)^(
+            \.github/template-files/templates/issue_template_details\.yml$ |
             .authors.yml |
             conda_build/templates/npm.yaml |
             conda_build/templates/setuptools.yaml |
@@ -115,6 +116,7 @@ repos:
                 check-keys: false
         exclude: |
           (?x)^(
+            \.github/template-files/templates/issue_template_details\.yml$ |
             .authors.yml |
             conda_build/templates/npm.yaml |
             conda_build/templates/setuptools.yaml |
@@ -123,7 +125,7 @@ repos:
             recipe/meta.yaml
           )
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 39478bf2c099a58683d3f1aedf675105318b078d # frozen: 0.39.0
+    rev: d1da4c0f8c655437c971dd11256394e34b4dbedd # frozen: 0.40.0
     hooks:
       # verify github syntaxes
       - id: check-github-workflows
