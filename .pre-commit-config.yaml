@@ -84,7 +84,6 @@ repos:
           - auto
         exclude: |
           (?x)^(
-            \.github/template-files/templates/issue_template_details\.yml$ |
             .authors.yml |
             conda_build/templates/npm.yaml |
             conda_build/templates/setuptools.yaml |
@@ -116,7 +115,6 @@ repos:
                 check-keys: false
         exclude: |
           (?x)^(
-            \.github/template-files/templates/issue_template_details\.yml$ |
             .authors.yml |
             conda_build/templates/npm.yaml |
             conda_build/templates/setuptools.yaml |
