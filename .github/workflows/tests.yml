@@ -203,6 +203,7 @@ jobs:
           "python=${TEST_PYTHON_VERSION}"
           "${CONDA_LIBMAMBA_SOLVER_VERSION}"
           "${CONDA_CHANNEL_LABEL}${CONDA_VERSION}"
+          "${{ matrix.python-version == '3.15' && 'conda-forge::anaconda-client' || 'anaconda-client' }}"
 
       # TODO: how can we remove this step?
       - name: Install Self
@@ -302,6 +303,7 @@ jobs:
           --file tests/requirements-ci.txt
           --file tests/requirements-benchmarks.txt
           "python=${TEST_PYTHON_VERSION}"
+          "${{ matrix.python-version == '3.15' && 'conda-forge::anaconda-client' || 'anaconda-client' }}"
 
       # TODO: how can we remove this step?
       - name: Install Self
@@ -414,6 +416,7 @@ jobs:
           --file "tests\requirements-${env:RUNNER_OS}.txt"
           --file tests\requirements-ci.txt
           "python=${env:TEST_PYTHON_VERSION}"
+          "${{ matrix.python-version == '3.15' && 'conda-forge::anaconda-client' || 'anaconda-client' }}"
           "${env:CONDA_CHANNEL_LABEL}::conda"
 
       # TODO: how can we remove this step?
@@ -574,6 +577,7 @@ jobs:
           --file "tests/requirements-${RUNNER_OS}.txt"
           --file tests/requirements-ci.txt
           "python=${TEST_PYTHON_VERSION}"
+          "${{ matrix.python-version == '3.15' && 'conda-forge::anaconda-client' || 'anaconda-client' }}"
           "${CONDA_CHANNEL_LABEL}::conda"
 
       # TODO: how can we remove this step?
