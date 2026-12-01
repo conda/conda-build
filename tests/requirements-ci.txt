@@ -8,7 +8,6 @@ perl
 pip
 pyflakes
 pytest
-pytest-benchmark >=5.1.0
 pytest-cov
 pytest-forked
 pytest-mock

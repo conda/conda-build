@@ -73,7 +73,6 @@ jobs:
               - '*.py'
               - 'recipe/**'
               - '.github/workflows/tests.yml'
-              - '.github/workflows/benchmarks.yml'
               - '.github/condarc'
               - 'pyproject.toml'
 
@@ -245,15 +244,13 @@ jobs:
 
   # linux benchmarks
   linux-benchmarks:
-    # Manual and scheduled runs keep downloadable measurements for diagnosis.
+    # Only run benchmarks if there are code changes.
     needs: changes
     if: >-
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.code == 'true') &&
+      (needs.changes.outputs.code == 'true') &&
       (github.event_name != 'workflow_dispatch' || github.event.inputs.os == 'all' || github.event.inputs.os == 'linux')
 
     runs-on: ubuntu-26.04
-    permissions:
-      contents: read
     defaults:
       run:
         # https://github.com/conda-incubator/setup-miniconda#use-a-default-shell

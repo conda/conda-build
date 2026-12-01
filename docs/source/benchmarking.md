@@ -22,7 +22,7 @@ PYTHONHASHSEED=0 python -m pytest -o addopts= -m benchmark \
   --benchmark-json benchmark_results.json
 ```
 
-The CI requirement file includes pytest-benchmark. The Linux requirements
+`tests/requirements.txt` includes pytest-benchmark. The Linux requirements
 include platform tools, so use Ubuntu 26.04 to match CI. These
 requirements are version constraints, not a lockfile. Record the resolved
 packages with `conda list --explicit` when sharing a reproduction.
@@ -96,16 +96,11 @@ It reads fixed JSON filenames and validates the commits, PR metadata, benchmark
 names, runner label, CPU model, architecture, and Python version. It skips stale
 PR heads and never checks out or executes code from the producer artifact.
 Only this workflow receives the Bencher key and the GitHub permissions to write
-checks and PR feedback. This also supports PRs from forks.
-The reporting job follows GitHub's `ubuntu-latest` image. The benchmark producer
-uses the pinned Ubuntu 26.04 label. The shared action also accepts Ubuntu 24.04
-for existing producers and keeps measurements from each Ubuntu release in
-separate testbeds.
+checks. This also supports PRs from forks.
 
 Once configured, PRs and pushes to `main`, `feature/**`, and release branches
-ending in `.x` are uploaded. Scheduled and manually dispatched test runs retain
-artifacts without uploading them. The reporter installs Bencher CLI 0.6.12 and
-uses its `python_pytest` adapter to import latency measurements from JSON.
+ending in `.x` are uploaded. When the benchmark job runs for a scheduled or
+manually dispatched workflow, it retains artifacts without uploading them.
 
 Select `pr-<number>` in Bencher for a PR comparison. Every producer run and
 attempt gets a separate base branch, so PR measurements never replace the
@@ -117,8 +112,9 @@ PR measurements initially use `pr-policy: informational`. They produce a
 neutral check and do not gate merging. A neutral check says that measurements
 were collected, not that performance is unchanged. Upload failures still fail
 the reporting job. Once repeated runs show that the suite is stable, maintainers
-can select `pr-policy: percentage` in the reporting workflow. That policy alerts
-on latency increases above 25% against the matching base measurement.
+can select `pr-policy: percentage` and grant `pull-requests: write` in the
+reporting job. That policy alerts on latency increases above 25% against the
+matching base measurement.
 
 Pushes maintain each branch's history with a 99% t-test and 10 to 64 prior
 measurements. The 99% value is a statistical prediction level, not a 1% slowdown
@@ -159,7 +155,7 @@ The presence of the workflow does not mean a project or key has been created.
 The reporter uses `vars.BENCHER_PROJECT_SLUG` and `secrets.BENCHER_API_KEY`.
 It remains disabled until the project variable is set.
 Its GitHub token needs `actions: read`, `checks: write`, and
-`pull-requests: write`. Keep upload credentials in the reporting workflow.
+`pull-requests: read`. Keep upload credentials in the reporting workflow.
 See Bencher's [GitHub Actions guide](https://bencher.dev/docs/how-to/github-actions/)
 and [project key reference](https://bencher.dev/docs/api/projects/keys/) for
 account setup, and the
