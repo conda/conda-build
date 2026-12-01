@@ -113,17 +113,22 @@ jobs:
             conda-version: 26.1.0
             conda-libmamba-solver-version: 25.11.0
             test-type: parallel
-          # maximum Python/conda combo
+          # maximum Python/conda combo; conda and anaconda-client come from
+          # conda-forge because canary/main has no py315 builds yet
           - python-version: '3.15'
-            conda-version: canary
+            conda-version: conda-forge
             test-type: serial
           - python-version: '3.15'
-            conda-version: canary
+            conda-version: conda-forge
             test-type: parallel
+        exclude:
+          # py315 is conda-forge only for now
+          - python-version: '3.15'
+            conda-version: release
     env:
       TEST_PYTHON_VERSION: ${{ matrix.python-version }}
-      CONDA_CHANNEL_LABEL: ${{ matrix.conda-version == 'canary' && 'conda-canary/label/dev::' || '' }}
-      CONDA_VERSION: ${{ contains('canary|release', matrix.conda-version) && 'conda' || format('conda={0}', matrix.conda-version) }}
+      CONDA_CHANNEL_LABEL: ${{ matrix.conda-version == 'canary' && 'conda-canary/label/dev::' || (matrix.conda-version == 'conda-forge' && 'conda-forge::' || '') }}
+      CONDA_VERSION: ${{ contains('canary|release|conda-forge', matrix.conda-version) && 'conda' || format('conda={0}', matrix.conda-version) }}
       # Exclude benchmark tests from regular CI runs (they run separately in linux-benchmarks)
       PYTEST_MARKER: ${{ matrix.test-type == 'serial' && 'serial and not benchmark' || 'not serial and not benchmark' }}
       # 'latest' (or unset, for include entries) leaves the version to tests/requirements.txt
@@ -203,7 +208,6 @@ jobs:
           "python=${TEST_PYTHON_VERSION}"
           "${CONDA_LIBMAMBA_SOLVER_VERSION}"
           "${CONDA_CHANNEL_LABEL}${CONDA_VERSION}"
-          "${{ matrix.python-version == '3.15' && 'conda-forge::anaconda-client' || 'anaconda-client' }}"
 
       # TODO: how can we remove this step?
       - name: Install Self
@@ -303,7 +307,6 @@ jobs:
           --file tests/requirements-ci.txt
           --file tests/requirements-benchmarks.txt
           "python=${TEST_PYTHON_VERSION}"
-          "${{ matrix.python-version == '3.15' && 'conda-forge::anaconda-client' || 'anaconda-client' }}"
 
       # TODO: how can we remove this step?
       - name: Install Self
@@ -350,22 +353,23 @@ jobs:
           - python-version: '3.11'
             conda-version: release
             test-type: parallel
-          # upper version (w/ canary conda)
+          # upper version; conda and anaconda-client come from conda-forge
+          # because canary/defaults have no py315 builds yet
           - python-version: '3.15'
-            conda-version: canary
+            conda-version: conda-forge
             test-type: serial
           - python-version: '3.15'
-            conda-version: canary
+            conda-version: conda-forge
             test-type: parallel
           - python-version: '3.15'
-            conda-version: release
+            conda-version: conda-forge
             test-type: custom
             pytest-expression: test_build_command_win_arm64_wrapper or test_win_arm64_build_on_emulated_win_64
             runs-on: windows-11-arm
     env:
       ErrorActionPreference: Stop  # powershell exit on first error
       TEST_PYTHON_VERSION: ${{ matrix.python-version }}
-      CONDA_CHANNEL_LABEL: ${{ matrix.conda-version == 'canary' && 'conda-canary/label/dev' || 'defaults' }}
+      CONDA_CHANNEL_LABEL: ${{ matrix.conda-version == 'canary' && 'conda-canary/label/dev' || (matrix.conda-version == 'conda-forge' && 'conda-forge' || 'defaults') }}
       # Exclude benchmark and slow tests from Windows parallel runs
       PYTEST_MARKER: ${{ matrix.test-type == 'serial' && 'serial and not benchmark' || (matrix.test-type == 'parallel' && 'not serial and not slow and not benchmark' || '') }}
 
@@ -416,7 +420,6 @@ jobs:
           --file "tests\requirements-${env:RUNNER_OS}.txt"
           --file tests\requirements-ci.txt
           "python=${env:TEST_PYTHON_VERSION}"
-          "${{ matrix.python-version == '3.15' && 'conda-forge::anaconda-client' || 'anaconda-client' }}"
           "${env:CONDA_CHANNEL_LABEL}::conda"
 
       # TODO: how can we remove this step?
@@ -493,13 +496,14 @@ jobs:
             conda-version: release
             test-type: parallel
             runs-on: macos-15-intel  # osx-64
-          # upper version (w/ osx-arm64 & canary conda)
+          # upper version (w/ osx-arm64); conda and anaconda-client come from
+          # conda-forge because canary/defaults have no py315 builds yet
           - python-version: '3.15'
-            conda-version: canary
+            conda-version: conda-forge
             test-type: serial
             runs-on: macos-latest  # osx-arm64
           - python-version: '3.15'
-            conda-version: canary
+            conda-version: conda-forge
             test-type: parallel
             runs-on: macos-latest  # osx-arm64
     env:
@@ -577,7 +581,6 @@ jobs:
           --file "tests/requirements-${RUNNER_OS}.txt"
           --file tests/requirements-ci.txt
           "python=${TEST_PYTHON_VERSION}"
-          "${{ matrix.python-version == '3.15' && 'conda-forge::anaconda-client' || 'anaconda-client' }}"
           "${CONDA_CHANNEL_LABEL}::conda"
 
       # TODO: how can we remove this step?
