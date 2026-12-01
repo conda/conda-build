@@ -53,7 +53,7 @@ repos:
         files: \.py$
         args: [--license-filepath, .github/disclaimer.txt, --no-extra-eol]
   - repo: https://github.com/asottile/blacken-docs
-    rev: 1.20.0
+    rev: 1.21.0
     hooks:
       # auto format Python codes within docstrings
       - id: blacken-docs
@@ -89,7 +89,7 @@ repos:
             tests/
           )
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.39.0
+    rev: 0.40.0
     hooks:
       # verify github syntaxes
       - id: check-github-workflows
