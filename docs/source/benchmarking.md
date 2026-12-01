@@ -23,7 +23,7 @@ PYTHONHASHSEED=0 python -m pytest -o addopts= -m benchmark \
 ```
 
 The CI requirement file includes pytest-benchmark. The Linux requirements
-include platform tools, so use Ubuntu 24.04 to match CI. These
+include platform tools, so use Ubuntu 26.04 to match CI. These
 requirements are version constraints, not a lockfile. Record the resolved
 packages with `conda list --explicit` when sharing a reproduction.
 
@@ -67,7 +67,7 @@ network and cache changes as possible causes of timing changes.
 
 ## Understand CI results
 
-`linux-benchmarks` in the Tests workflow runs on Ubuntu 24.04 with Python 3.14
+`linux-benchmarks` in the Tests workflow runs on Ubuntu 26.04 with Python 3.14
 and `PYTHONHASHSEED=0`. Pull requests measure the event's exact base and head
 commits sequentially on the same runner. Both use the head revision's resolved
 dependencies, tests, and pytest configuration. CI restores the head's `tests`
@@ -91,14 +91,16 @@ or different benchmark names produce a neutral comparison check and no upload.
 The head JSON remains available in the producer artifact.
 
 The separate reporter uses the
-[shared conda action pinned to v26.11.0](https://github.com/conda/actions/blob/08d912c833fae64489ad7a438b3c7b68e177a643/bencher/README.md).
+[shared conda action](https://github.com/conda/actions/blob/db55e797e8a23a8aac33d6f052e1601ad143bfd3/bencher/README.md).
 It reads fixed JSON filenames and validates the commits, PR metadata, benchmark
 names, runner label, CPU model, architecture, and Python version. It skips stale
 PR heads and never checks out or executes code from the producer artifact.
 Only this workflow receives the Bencher key and the GitHub permissions to write
 checks and PR feedback. This also supports PRs from forks.
 The reporting job follows GitHub's `ubuntu-latest` image. The benchmark producer
-stays on Ubuntu 24.04, the runner label accepted by the pinned shared action.
+uses the pinned Ubuntu 26.04 label. The shared action also accepts Ubuntu 24.04
+for existing producers and keeps measurements from each Ubuntu release in
+separate testbeds.
 
 Once configured, PRs and pushes to `main`, `feature/**`, and release branches
 ending in `.x` are uploaded. Scheduled and manually dispatched test runs retain
@@ -161,5 +163,5 @@ Its GitHub token needs `actions: read`, `checks: write`, and
 See Bencher's [GitHub Actions guide](https://bencher.dev/docs/how-to/github-actions/)
 and [project key reference](https://bencher.dev/docs/api/projects/keys/) for
 account setup, and the
-[pinned reporter implementation](https://github.com/conda/actions/blob/08d912c833fae64489ad7a438b3c7b68e177a643/bencher/report.py)
+[pinned reporter implementation](https://github.com/conda/actions/blob/db55e797e8a23a8aac33d6f052e1601ad143bfd3/bencher/report.py)
 for the comparison and threshold options.

@@ -251,7 +251,7 @@ jobs:
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.code == 'true') &&
       (github.event_name != 'workflow_dispatch' || github.event.inputs.os == 'all' || github.event.inputs.os == 'linux')
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     defaults:
@@ -330,7 +330,7 @@ jobs:
           from pathlib import Path
 
           metadata = {
-              "runner": "ubuntu-24.04",
+              "runner": "ubuntu-26.04",
               "image_os": os.environ["ImageOS"],
               "image_version": os.environ["ImageVersion"],
               "harness_sha": os.environ["HARNESS_SHA"],

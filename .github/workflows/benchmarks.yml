@@ -34,7 +34,7 @@ jobs:
     steps:
       # This reads data artifacts only, without checking out or running PR code.
       - name: Report Benchmarks
-        uses: conda/actions/bencher@08d912c833fae64489ad7a438b3c7b68e177a643 # v26.11.0
+        uses: conda/actions/bencher@db55e797e8a23a8aac33d6f052e1601ad143bfd3
         with:
           project: ${{ vars.BENCHER_PROJECT_SLUG }}
           api-key: ${{ secrets.BENCHER_API_KEY }}
