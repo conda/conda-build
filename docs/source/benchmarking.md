@@ -91,7 +91,7 @@ or different benchmark names produce a neutral comparison check and no upload.
 The head JSON remains available in the producer artifact.
 
 The separate reporter uses the
-[shared conda action](https://github.com/conda/actions/blob/db55e797e8a23a8aac33d6f052e1601ad143bfd3/bencher/README.md).
+[shared conda action](https://github.com/conda/actions/blob/e47a3c22ddf7ae5319296515721032ece76b15a7/bencher/README.md).
 It reads fixed JSON filenames and validates the commits, PR metadata, benchmark
 names, runner label, CPU model, architecture, and Python version. It skips stale
 PR heads and never checks out or executes code from the producer artifact.
@@ -163,5 +163,5 @@ Its GitHub token needs `actions: read`, `checks: write`, and
 See Bencher's [GitHub Actions guide](https://bencher.dev/docs/how-to/github-actions/)
 and [project key reference](https://bencher.dev/docs/api/projects/keys/) for
 account setup, and the
-[pinned reporter implementation](https://github.com/conda/actions/blob/db55e797e8a23a8aac33d6f052e1601ad143bfd3/bencher/report.py)
+[pinned reporter implementation](https://github.com/conda/actions/blob/e47a3c22ddf7ae5319296515721032ece76b15a7/bencher/report.py)
 for the comparison and threshold options.
