@@ -96,6 +96,11 @@ Note that our tests use `pytest` fixtures extensively. These sometimes trip up I
 style checkers about unused or redefined variables. These warnings are safe to
 ignore.
 
+## Benchmarking
+
+See the [benchmarking guide](https://docs.conda.io/projects/conda-build/en/latest/benchmarking.html) for local measurements,
+writing benchmarks, and configuring Bencher reports.
+
 ## Releasing
 
 Releases of `conda-build`may be performed via the [`rever` command](https://regro.github.io/rever-docs/).

@@ -15,6 +15,9 @@ junit.xml
 .cache
 .DS_Store
 .pytest_cache/
+.benchmarks/
+/benchmark_results.json
+/baseline_results.json
 .asv
 prof
 relative

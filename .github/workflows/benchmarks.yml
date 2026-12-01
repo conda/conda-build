@@ -1,0 +1,41 @@
+name: Track Benchmarks
+
+on:
+  # The pinned reporter reads validated JSON only and never executes producer code.
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  track-benchmarks:
+    name: Report benchmarks
+    if: >-
+      !github.event.repository.fork
+      && vars.BENCHER_PROJECT_SLUG != ''
+      && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
+      && (
+        github.event.workflow_run.event == 'pull_request'
+        || (
+          github.event.workflow_run.event == 'push'
+          && (github.event.workflow_run.head_branch == 'main' || startsWith(github.event.workflow_run.head_branch, 'feature/') || endsWith(github.event.workflow_run.head_branch, '.x'))
+        )
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read  # Download the completed producer run's benchmark artifact.
+      checks: write  # Report comparisons on the measured commit.
+      pull-requests: write  # Read PR metadata and post Bencher alerts when enabled.
+    steps:
+      # This reads data artifacts only, without checking out or running PR code.
+      - name: Report Benchmarks
+        uses: conda/actions/bencher@08d912c833fae64489ad7a438b3c7b68e177a643 # v26.11.0
+        with:
+          project: ${{ vars.BENCHER_PROJECT_SLUG }}
+          api-key: ${{ secrets.BENCHER_API_KEY }}
+          pr-policy: informational
