@@ -27,6 +27,7 @@ from filelock import FileLock, Timeout
 
 import conda_build
 import conda_build.config
+import conda_build.environ
 from conda_build.config import (
     Config,
     _get_or_merge_config,
@@ -46,6 +47,28 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from pytest import FixtureRequest, MonkeyPatch
+
+
+# pip 26.2 bundles distlib's overly strict resource-path check on Windows.
+# https://github.com/pypa/distlib/issues/263
+# Remove once defaults provides pip 26.3.
+WINDOWS_PIP_SPEC = "pip <26.2"
+
+
+@pytest.fixture(autouse=True)
+def constrain_pip_on_windows(monkeypatch: MonkeyPatch):
+    if not on_win:
+        return
+
+    install_actions = conda_build.environ._install_actions
+
+    def install_actions_with_pip_constraint(prefix, index, specs, **kwargs):
+        specs = [WINDOWS_PIP_SPEC if str(spec) == "pip" else spec for spec in specs]
+        return install_actions(prefix, index, specs, **kwargs)
+
+    monkeypatch.setattr(
+        conda_build.environ, "_install_actions", install_actions_with_pip_constraint
+    )
 
 
 @pytest.hookimpl
@@ -337,7 +360,7 @@ def warm_package_cache(
                         "-p",
                         str(template_env),
                         "python",
-                        "pip",
+                        WINDOWS_PIP_SPEC if on_win else "pip",
                         "setuptools",
                         "expat",
                         "-y",

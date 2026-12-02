@@ -152,12 +152,6 @@ def test_recipe_builds(
     ):
         pytest.skip("Recipe uses packages that are not available on osx-arm64")
 
-    if on_win and sys.version_info[:2] == (3, 11):
-        # Avoid pip 26.2's distlib resource-path errors on Windows.
-        # https://github.com/pypa/distlib/issues/263
-        # Remove once defaults provides pip 26.3.
-        testing_config.variant["pip"] = "26.1.2"
-
     # These variables are defined solely for testing purposes,
     # so they can be checked within build scripts
     testing_config.activate = True
