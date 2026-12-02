@@ -4,7 +4,8 @@ package:
 
 build:
   always_include_files:
-    - include/abstract.h
+    - include/abstract.h  # [py<315]
+    - include/python/abstract.h  # [py>=315]
 
 requirements:
   build:
@@ -12,4 +13,5 @@ requirements:
 
 test:
   commands:
-    - IF NOT EXIST "%PREFIX%\include\abstract.h" exit 1
+    - IF NOT EXIST "%PREFIX%\include\abstract.h" exit 1  # [py<315]
+    - IF NOT EXIST "%PREFIX%\include\python\abstract.h" exit 1  # [py>=315]
