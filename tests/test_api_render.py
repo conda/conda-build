@@ -444,7 +444,7 @@ def test_pin_expression_works_with_python_prereleases(testing_config):
 
 
 @pytest.mark.benchmark
-def test_pin_subpackage_benchmark(testing_config):
+def test_pin_subpackage_benchmark(benchmark, testing_config):
     # Performance regression test for https://github.com/conda/conda-build/pull/5224
     recipe = os.path.join(metadata_dir, "_pin_subpackage_benchmark")
 
@@ -469,8 +469,9 @@ def test_pin_subpackage_benchmark(testing_config):
         validate_spec("<generated>", variant)
         return variant
 
-    metadata_tuples = api.render(
-        recipe, config=testing_config, channels=[], variants=create_variants()
+    variants = create_variants()
+    metadata_tuples = benchmark(
+        api.render, recipe, config=testing_config, channels=[], variants=variants
     )
     assert len(metadata_tuples) == 11 - 3  # omits libarrow-all, pyarrow, pyarrow-tests
 

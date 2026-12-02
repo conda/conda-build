@@ -208,8 +208,10 @@ def test_open_recipe(tmp_path: Path):
 
 
 @pytest.mark.benchmark
-def test_render_recipe(testing_config: Config) -> None:
-    recipes = render_recipe(metadata_path / "_render_recipe", config=testing_config)
+def test_render_recipe(benchmark, testing_config: Config) -> None:
+    recipes = benchmark(
+        render_recipe, metadata_path / "_render_recipe", config=testing_config
+    )
 
     if on_linux:
         assert len(recipes) == 48

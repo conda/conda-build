@@ -1259,7 +1259,7 @@ def test_list_of_dicts_to_dict_of_lists_multiple_zip_groups():
 @pytest.mark.benchmark
 @pytest.mark.parametrize("size", [1000, 4000])
 @pytest.mark.parametrize("kind", ["zipped", "scalar", "list"])
-def test_list_of_dicts_to_dict_of_lists_benchmark(size, kind):
+def test_list_of_dicts_to_dict_of_lists_benchmark(benchmark, size, kind):
     variants = [{"version": str(i)} for i in range(size)]
     if kind == "zipped":
         for i, variant in enumerate(variants):
@@ -1269,7 +1269,7 @@ def test_list_of_dicts_to_dict_of_lists_benchmark(size, kind):
         for variant in variants:
             variant["version"] = [variant["version"]]
 
-    squished = list_of_dicts_to_dict_of_lists(variants)
+    squished = benchmark(list_of_dicts_to_dict_of_lists, variants)
 
     assert len(squished["version"]) == size
 

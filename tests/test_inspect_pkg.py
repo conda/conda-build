@@ -206,15 +206,8 @@ def test_which_package(tmp_path: Path):
 
 
 @pytest.mark.benchmark
-def test_which_package_battery(tmp_path: Path):
+def test_which_package_battery(benchmark, tmp_path: Path):
     # regression: https://github.com/conda/conda-build/issues/5126
-
-    # NOTE: CodSpeed on Python 3.12+ activates the stack profiler trampoline backend
-    # and thus runs the test twice (once without profiling and once with profiling),
-    # unfortunately this means that on the second iteration tmp_path is no longer empty
-    # so we create a randomized unique directory to compensate
-    tmp_path = tmp_path / uuid4().hex
-    tmp_path.mkdir()
 
     # create a dummy environment
     (tmp_path / "conda-meta").mkdir()
@@ -256,22 +249,31 @@ def test_which_package_battery(tmp_path: Path):
             )
         )
 
-    # every path should return exactly one package
-    for subdir, _, files in os.walk(tmp_path / "lib"):
-        for file in files:
-            path = Path(subdir, file)
-
-            assert len(list(which_package(path, tmp_path))) == 1
-
-    # removed files should still return a package
+    paths = [
+        Path(subdir, file)
+        for subdir, _, files in os.walk(tmp_path / "lib")
+        for file in files
+    ]
+    # Include removed files, which should still return a package.
     # this occurs when, e.g., a build script removes files installed by another package
     # (post-install scripts removing files from the run environment is less
     # likely and not covered)
-    for file in removed:
-        assert len(list(which_package(tmp_path / file, tmp_path))) == 1
+    paths.extend(tmp_path / file for file in removed)
+    paths.append(tmp_path / "missing")
+
+    # Load package records before timing the repeated file lookups.
+    PrefixData(str(tmp_path)).load()
+
+    def find_packages():
+        return [list(which_package(path, tmp_path)) for path in paths]
+
+    matches = benchmark(find_packages)
+
+    # Every existing or removed path should return exactly one package.
+    assert all(len(packages) == 1 for packages in matches[:-1])
 
     # missing files should return no packages
-    assert not len(list(which_package(tmp_path / "missing", tmp_path)))
+    assert not matches[-1]
 
 
 def test_inspect_linkages_no_packages():

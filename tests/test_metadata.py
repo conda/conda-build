@@ -228,7 +228,7 @@ def test_select_malicious(testing_config, expression, unsafe):
 
 
 @pytest.mark.benchmark
-def test_select_lines_battery():
+def test_select_lines_battery(benchmark):
     test_foo = "test [foo]"
     test_bar = "test [bar]"
     test_baz = "test [baz]"
@@ -250,24 +250,34 @@ def test_select_lines_battery():
         * 10
     )
 
-    for _ in range(10):
-        for foo, bar, baz in product((True, False), repeat=3):
-            namespace = {"foo": foo, "bar": bar, "baz": baz}
-            selection = (
-                ["test"]
-                * (
-                    foo
-                    + bar
-                    + baz
-                    + (foo and bar)
-                    + (foo and baz)
-                    + (foo or bar)
-                    + (foo or baz)
-                )
-                * 10
+    namespaces = []
+    selections = []
+    for foo, bar, baz in product((True, False), repeat=3):
+        namespaces.append({"foo": foo, "bar": bar, "baz": baz})
+        selection = (
+            ["test"]
+            * (
+                foo
+                + bar
+                + baz
+                + (foo and bar)
+                + (foo and baz)
+                + (foo or bar)
+                + (foo or baz)
             )
-            selection = "\n".join(selection) + "\n"  # trailing newline
-            assert select_lines(lines, namespace, variants_in_place=True) == selection
+            * 10
+        )
+        selections.append("\n".join(selection) + "\n")  # trailing newline
+    namespaces *= 10
+    selections *= 10
+
+    def select_all_lines():
+        return [
+            select_lines(lines, namespace, variants_in_place=True)
+            for namespace in namespaces
+        ]
+
+    assert benchmark(select_all_lines) == selections
 
 
 def test_disallow_leading_period_in_version(testing_metadata):

@@ -19,6 +19,7 @@ pkginfo
 psutil
 py-lief >=0.12.3
 py-rattler-build >=0.65.1,<0.77|>=0.81.0  # 0.77.0-0.80.2 hang in run_build()
+pytest-benchmark >=5.1.0
 pytest-rerunfailures  # for handling flaky tests
 python >=3.11
 python-libarchive-c

@@ -2,24 +2,25 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 from conda.base.context import context
+from conda.common.path import url_to_path
 
 from conda_build.index import get_build_index
 
-if TYPE_CHECKING:
-    from conda_build.metadata import MetaData
-
 
 @pytest.mark.benchmark
-def test_get_build_index(testing_metadata: MetaData) -> None:
-    get_build_index(
+def test_get_build_index(benchmark, offline_python_channel: str) -> None:
+    channel = Path(url_to_path(offline_python_channel))
+    index, _, _ = benchmark(
+        get_build_index,
         subdir=context.subdir,
-        bldpkgs_dir=testing_metadata.config.bldpkgs_dir,
-        output_folder=testing_metadata.config.output_folder,
+        bldpkgs_dir=str(channel / context.subdir),
+        output_folder=str(channel),
         clear_cache=True,
         omit_defaults=True,
-        channel_urls=["local", "conda-forge", "defaults"],
+        channel_urls=["local"],
     )
+    assert {record.name for record in index} == {"python", "pip"}

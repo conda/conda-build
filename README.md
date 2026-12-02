@@ -1,6 +1,5 @@
 [tests-badge]: https://img.shields.io/github/actions/workflow/status/conda/conda-build/tests.yml?branch=main&event=schedule&logo=github&label=tests
 [codecov-badge]: https://img.shields.io/codecov/c/github/conda/conda-build/main?logo=codecov
-[codspeed-badge]: https://img.shields.io/endpoint?url=https://codspeed.io/badge.json
 [release-badge]: https://img.shields.io/github/v/release/conda/conda?logo=github
 [anaconda-badge]: https://img.shields.io/conda/vn/anaconda/conda-build?logo=anaconda
 [conda-forge-badge]: https://img.shields.io/conda/vn/conda-forge/conda-build?logo=conda-forge
@@ -10,7 +9,6 @@
 
 [![GitHub Scheduled Tests][tests-badge]](https://github.com/conda/conda-build/actions/workflows/tests.yml?query=branch%3Amain+event%3Aschedule)
 [![Codecov Status][codecov-badge]](https://codecov.io/gh/conda/conda-build/branch/main)
-[![CodSpeed Performance Benchmarks][codspeed-badge]](https://codspeed.io/conda/conda-build)
 [![CalVer Versioning][calver-badge]](https://calver.org)
 <br>
 [![GitHub Release][release-badge]](https://github.com/conda/conda-build/releases)
@@ -78,3 +76,6 @@ to add).
 
 Contributions to conda-build are welcome. See the [contributing](CONTRIBUTING.md) documentation
 for instructions on setting up a development environment.
+
+See the [benchmarking guide](docs/source/benchmarking.md) for running performance
+benchmarks and configuring Bencher reports.

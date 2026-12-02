@@ -27,6 +27,7 @@ OPTIONAL: If you are planning to upload your packages to
    resources/index
    release-notes
    contributing-guide
+   benchmarking
 
 
 .. _`packaging.python.org tutorial`: https://packaging.python.org/en/latest/tutorials/packaging-projects
