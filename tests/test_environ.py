@@ -14,7 +14,13 @@ from conda.models.channel import Channel
 from conda.models.match_spec import MatchSpec
 from conda.models.records import PackageRecord
 
-from conda_build.environ import _display_actions, _install_actions, create_env, os_vars
+from conda_build.environ import (
+    _display_actions,
+    _install_actions,
+    create_env,
+    get_shlib_ext,
+    os_vars,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -241,3 +247,38 @@ def test_build_variable_defaults_to_architecture_based_distro(testing_metadata):
 
     # Verify BUILD uses default cos6 or cos7 (not a custom cdt_name)
     assert "conda_cos6" in env_vars["BUILD"] or "conda_cos7" in env_vars["BUILD"]
+
+
+@pytest.mark.parametrize(
+    "subdir,expected",
+    [
+        ("win-64", ".dll"),
+        ("osx-64", ".dylib"),
+        ("osx-arm64", ".dylib"),
+        ("linux-64", ".so"),
+        ("linux-aarch64", ".so"),
+        ("emscripten-wasm32", ".so"),
+        ("wasi-wasm32", ".so"),
+    ],
+)
+def test_get_shlib_ext(subdir: str, expected: str):
+    assert get_shlib_ext(subdir) == expected
+
+
+@pytest.mark.parametrize(
+    "target_platform,expected",
+    [
+        ("linux-64", ".so"),
+        ("osx-arm64", ".dylib"),
+        ("win-64", ".dll"),
+        ("emscripten-wasm32", ".so"),
+        ("wasi-wasm32", ".so"),
+    ],
+)
+def test_shlib_ext_uses_host_subdir(
+    testing_metadata: MetaData, target_platform: str, expected: str
+):
+    """SHLIB_EXT is derived from the host subdir, so *-wasm32 targets get .so."""
+    testing_metadata.config.variant["target_platform"] = target_platform
+    env_vars = os_vars(testing_metadata, testing_metadata.config.host_prefix)
+    assert env_vars["SHLIB_EXT"] == expected

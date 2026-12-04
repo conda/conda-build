@@ -15,6 +15,7 @@ from conda.common.compat import on_mac
 from conda_build import api, exceptions
 from conda_build.utils import ensure_list, package_has_file
 from conda_build.variants import (
+    _get_default_compilers,
     combine_specs,
     dict_of_lists_to_list_of_dicts,
     filter_by_key_value,
@@ -1296,3 +1297,17 @@ def test_filter_by_key_value():
     ]
     # a dict of values selects nothing out
     assert filter_by_key_value(variants, "python", {"3.12": 1}, "test") is variants
+
+
+@pytest.mark.parametrize("platform", ["wasi", "emscripten"])
+def test_get_default_compilers_unknown_platform(platform):
+    """Platforms without default compilers (e.g. wasi) should not raise."""
+    assert _get_default_compilers(platform, "3.12") == {}
+
+
+def test_get_default_compilers_known_platform():
+    assert _get_default_compilers("linux", "3.12") == {
+        "c_compiler": "gcc",
+        "cxx_compiler": "gxx",
+        "fortran_compiler": "gfortran",
+    }
