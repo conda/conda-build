@@ -1226,6 +1226,8 @@
   first_commit: 2020-11-19 10:46:41
 - name: Jannis Leidel
   email: jannis@leidel.info
+  alternate_emails:
+  - 1610+jezdez@users.noreply.github.com
   num_commits: 64
   github: jezdez
   first_commit: 2020-11-19 10:46:41
@@ -1272,6 +1274,8 @@
 - name: Daniel Holth
   email: dholth@anaconda.com
   github: dholth
+  alternate_emails:
+  - 208018+dholth@users.noreply.github.com
   num_commits: 20
   first_commit: 2022-04-28 05:22:14
 - name: Rylan Chord
@@ -1601,3 +1605,6 @@
   github: JeanChristopheMorinPerso
   num_commits: 1
   first_commit: 2026-09-23 16:03:03
+- name: velonica0
+  email: 47554626+velonica0@users.noreply.github.com
+  github: velonica0
