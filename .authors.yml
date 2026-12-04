@@ -572,7 +572,7 @@
   alternate_emails:
   - scastellarin95@gmail.com
   - scastellarin@anaconda.com
-  num_commits: 100
+  num_commits: 104
   first_commit: 2016-09-06 16:58:21
   github: soapy1
 - name: Bruno Oliveira
@@ -1162,7 +1162,7 @@
   github: rhpvorderman
 - name: Mark Harfouche
   email: mark.harfouche@gmail.com
-  num_commits: 2
+  num_commits: 3
   first_commit: 2020-06-14 06:09:36
   github: hmaarrfk
 - name: Pradipta Ghosh
@@ -1228,7 +1228,7 @@
   email: jannis@leidel.info
   alternate_emails:
   - 1610+jezdez@users.noreply.github.com
-  num_commits: 64
+  num_commits: 72
   github: jezdez
   first_commit: 2020-11-19 10:46:41
 - name: Christof Kaufmann
@@ -1243,7 +1243,7 @@
   github: pre-commit-ci[bot]
   aliases:
   - pre-commit-ci[bot]
-  num_commits: 163
+  num_commits: 170
   first_commit: 2021-11-20 01:47:17
 - name: Jacob Walls
   email: jacobtylerwalls@gmail.com
@@ -1265,7 +1265,7 @@
   alternate_emails:
   - ad-team+condabot@anaconda.com
   - 18747875+conda-bot@users.noreply.github.com
-  num_commits: 105
+  num_commits: 109
   first_commit: 2022-01-17 18:09:22
 - name: Uwe L. Korn
   email: xhochy@users.noreply.github.com
@@ -1276,7 +1276,7 @@
   github: dholth
   alternate_emails:
   - 208018+dholth@users.noreply.github.com
-  num_commits: 20
+  num_commits: 21
   first_commit: 2022-04-28 05:22:14
 - name: Rylan Chord
   email: rchord@users.noreply.github.com
@@ -1286,7 +1286,7 @@
 - name: Travis Hathaway
   email: travis.j.hathaway@gmail.com
   github: travishathaway
-  num_commits: 18
+  num_commits: 19
   first_commit: 2022-05-12 05:53:02
 - name: Kyle Leaders
   email: remkade@users.noreply.github.com
@@ -1315,7 +1315,7 @@
 - name: dependabot[bot]
   email: 49699333+dependabot[bot]@users.noreply.github.com
   github: dependabot[bot]
-  num_commits: 62
+  num_commits: 66
   first_commit: 2022-05-31 04:34:40
 - name: Serhii Kupriienko
   email: 79282962+skupr-anaconda@users.noreply.github.com
@@ -1494,7 +1494,7 @@
 - name: Mahe Iram Khan
   email: forgotten.programme@gmail.com
   github: ForgottenProgramme
-  num_commits: 4
+  num_commits: 8
   first_commit: 2025-01-13 18:15:05
   alternate_emails:
   - 65779580+ForgottenProgramme@users.noreply.github.com
@@ -1521,7 +1521,7 @@
 - name: Matthew Feickert
   email: matthew.feickert@cern.ch
   github: matthewfeickert
-  num_commits: 1
+  num_commits: 2
   first_commit: 2025-03-31 14:22:43
 - name: Konstantin Malanchev
   email: hombit@gmail.com
@@ -1538,7 +1538,7 @@
   alternate_emails:
   - jsmolic@gentoo.org
   github: jsmolic
-  num_commits: 26
+  num_commits: 27
   first_commit: 2025-09-18 13:31:04
 - name: ColemanTom
   email: 15375218+ColemanTom@users.noreply.github.com
@@ -1573,7 +1573,7 @@
 - name: Dan Yeaw
   email: dan@yeaw.me
   github: danyeaw
-  num_commits: 4
+  num_commits: 11
   first_commit: 2026-02-13 21:21:04
 - name: David Laehnemann
   email: 1379875+dlaehnemann@users.noreply.github.com
@@ -1603,8 +1603,10 @@
 - name: Jean-Christophe Morin
   email: 38703886+JeanChristopheMorinPerso@users.noreply.github.com
   github: JeanChristopheMorinPerso
-  num_commits: 1
+  num_commits: 2
   first_commit: 2026-09-23 16:03:03
 - name: velonica0
   email: 47554626+velonica0@users.noreply.github.com
   github: velonica0
+  num_commits: 2
+  first_commit: 2026-11-23 15:57:19
