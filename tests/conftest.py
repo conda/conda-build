@@ -51,8 +51,7 @@ if TYPE_CHECKING:
 
 # pip 26.2 bundles distlib's overly strict resource-path check on Windows.
 # https://github.com/pypa/distlib/issues/263
-# Remove once defaults provides pip 26.3.
-WINDOWS_PIP_SPEC = "pip <26.2"
+WINDOWS_PIP_SPEC = "pip !=26.2.*"
 
 
 @pytest.fixture(autouse=True)
