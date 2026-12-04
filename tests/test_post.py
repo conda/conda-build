@@ -286,6 +286,37 @@ def test_default_whitelist_constant_is_deprecated(legacy_constant, allowlist_con
         assert getattr(post, legacy_constant) is getattr(post, allowlist_constant)
 
 
+def test_check_overlinking_impl_unknown_platform(monkeypatch, tmp_path):
+    # wasi has no entry in filetypes_for_platform; nothing should be inspected
+    monkeypatch.setattr(post, "codefile_class", lambda *args, **kwargs: post.elffile)
+    assert (
+        post.check_overlinking_impl(
+            pkg_name="pkg",
+            pkg_version="1.0",
+            build_str="0",
+            build_number=0,
+            subdir="wasi-wasm32",
+            ignore_run_exports=None,
+            requirements_run=[],
+            requirements_build=[],
+            requirements_host=[],
+            run_prefix=str(tmp_path),
+            build_prefix=str(tmp_path),
+            missing_dso_allowlist=[],
+            runpath_allowlist=[],
+            error_overlinking=True,
+            error_overdepending=True,
+            verbose=False,
+            exception_on_error=True,
+            files=["lib/libfoo.a"],
+            bldpkgs_dirs=[],
+            output_folder=str(tmp_path),
+            channel_urls=[],
+        )
+        == {}
+    )
+
+
 @pytest.mark.parametrize(
     "kwarg, value",
     [
