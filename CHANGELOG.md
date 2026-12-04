@@ -13,7 +13,7 @@
 ### Bug fixes
 
 * Allow a v1 recipe to contain nested v0 example recipes without rejecting it as a mixed recipe format. (#6171)
-* Enable TLS verification by default in `conda skeleton cran`. Set `SSL_NO_VERIFY=1` to turn verification off; previously the check was inverted, so verification was off unless that variable was set. (#6202)
+* Enable TLS verification by default in `conda skeleton cran`. Set `SSL_NO_VERIFY=1` to turn verification off. Previously the check was inverted, so verification was off unless that variable was set. (#6202)
 * Replace the deprecated `conda.common.io.env_vars` function with `conda_build.utils.env_vars`. (#6207)
 * Define constants for the v1 and v2 conda package extensions. (#6208)
 * Fix rendering with a missing channel when dependencies need to be downloaded. (#6235)
@@ -26,7 +26,7 @@
 ### Deprecations
 
 * Drop support for Python 3.10. Python 3.11 is now the minimum supported version. (#6179 via #6176)
-* Remove optional package checks provided by the unsupported `conda-verify` package. Mark the `--verify`, `--no-verify`, and `--strict-verify` options as pending deprecation; they are now no-ops and are scheduled for removal in 27.5. The `verify`, `ignore_verify_codes`, and `exit_on_verify_error` settings and the recipe's `build/ignore_verify_codes` key no longer affect builds. Conda-build's built-in package checks remain in place. (#6219)
+* Remove optional package checks provided by the unsupported `conda-verify` package. The `--verify`, `--no-verify`, and `--strict-verify` options are deprecated no-ops and are scheduled for removal in 27.5. The `verify`, `ignore_verify_codes`, and `exit_on_verify_error` settings and the recipe's `build/ignore_verify_codes` key no longer affect builds. Conda-build's built-in package checks remain in place. (#6219)
 
 ### Other
 
