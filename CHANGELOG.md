@@ -1,5 +1,79 @@
 [//]: # (current developments)
 
+## 26.11.0 (2026-12-04)
+
+### Enhancements
+
+
+* Append `conda-build/<version>` to conda's HTTP User-Agent while a conda-build command or public API call is running. The token also covers download threads and is removed when the last active call returns or raises an exception.
+* Add `--zstd-compression-threads` and the `conda_build.zstd_compression_threads` condarc setting to compress `.conda` packages with multiple threads. Requires `conda-package-handling >=2.6.0`; defaults to 1 (unchanged behavior). (#6242)
+* Speed up `conda_build.variants.get_vars` and `filter_by_key_value` on large variant matrices: values are compared in C, and the debug message for a filtered variant is only formatted when debug logging is on. (#6267)
+* Performance improvement when studying the variants of a recipe: the construction of the combined variant dictionary (`conda_build.variants.list_of_dicts_to_dict_of_lists`) is now much faster, greatly improving the rerendering time for recipes with many dependencies. (#6267)
+* Parse variant config files (`conda_build_config.yaml`) with libyaml when PyYAML has it. (#6267)
+
+### Bug fixes
+
+* Allow a v1 recipe to contain nested v0 example recipes without rejecting it as mixed recipe formats. (#6171)
+* Verify TLS certificates by default in `conda skeleton cran`. The `SSL_NO_VERIFY` check was inverted, so verification was off unless `SSL_NO_VERIFY=1` was set. Set `SSL_NO_VERIFY=1` to turn verification off. (#6202)
+* Don't use deprecated function `conda.common.io.env_vars`.
+(#6207)
+* Define constants for v1 and v2 conda package extension. (#6208)
+
+* Fix rendering with a missing channel when dependencies need to be downloaded. (#6235)
+* Handle missing dependencies reported as `MatchSpec` objects by older solver versions. (#6239)
+* Allow the `pkg_format` setting in `.condarc` when building v1 recipes instead of raising `Invalid condarc settings`. (#6271)
+* Fix the standard library and site-packages paths on Windows when using Python 3.15. (#6205 via #6283)
+* Fix a `SyntaxError` in the generated `link.py` for legacy `noarch_python` packages. (#6283)
+* Fix `conda inspect channels` leaking a bare string into conda's global context (`_channels`), which made unrelated builds in the same process fail with `InvalidTypeError`. The subcommand's positional is renamed to `channel_name` to avoid colliding with conda's `channels`/`channel` config alias. (#6286)
+
+### Deprecations
+
+* Drop support for Python 3.10; Python 3.11 is now the minimum supported version. (#6179 via #6176)
+* Remove optional package checks provided by the unsupported `conda-verify` package.
+  The `--verify`, `--no-verify`, and `--strict-verify` options are deprecated no-ops
+  and are scheduled for removal in 27.5. The `verify`, `ignore_verify_codes`, and
+  `exit_on_verify_error` settings and the recipe's `build/ignore_verify_codes` key
+  no longer affect builds. Conda-build's built-in package checks remain in place. (#6219)
+
+### Docs
+
+
+
+### Other
+
+* Speed up `test_cross_unix_windows_mingw` by installing tiny local `__unix`/`__win` sysroot packages instead of the real MinGW stack from conda-forge. (#6055 via #6210)
+* Speed up `test_ignore_run_exports_from_substr` by using a local `_run_exports` package instead of a full build against conda-forge. (#6148 via #6255)
+* Skip package tests in `test_toplevel_entry_points_do_not_apply_to_subpackages`. The test only checks which entry-point files are in each package. (#6149 via #6223)
+* Remove vendored 32-bit launchers cli-32.exe and gui-32.exe, since they are now provided by the conda-launchers package. (#6199)
+* Speed up `test_api_build_transitive_pin_subpackage_regression` by building against local Python packages instead of conda-forge. (#6218 via #6261)
+* Remove the `conda-verify` package constraint and benchmark dependency. (#6219)
+* Update tests for `conda-libmamba-solver` 26.10.0, which raises `DependencyNeedsBuildingError` instead of `PackagesNotFoundError` when a recipe dependency is missing from an empty channel. As a result, `conda render` now returns a non-final recipe instead of failing. (#6229)
+* Test against a matrix of `conda-libmamba-solver` versions in CI. (#6229)
+* Don't use `NoPackagesFoundError` or `conda.resolve`, which conda 26.10 marks for deprecation. Use `conda.exceptions.ResolvePackageNotFound` instead, and query repodata through `SubdirData` for `conda skeleton cpan` version lookups. (#6257)
+* Pin `py-rattler-build` to `<=0.76.1` in `tests/requirements.txt`. v1 recipe builds hang indefinitely in `py-rattler-build` 0.77.0, which made the parallel CI test jobs hit the six-hour timeout.
+* Add support for Python 3.15. (#6285)
+* Fix `test_backslash_in_always_include_files_path` on Python 3.15, where Python's headers moved from `include/` to `include/python/` on Windows. (#6285)
+* The `unicode_all_over` test recipe now uses an ASCII package name, so the test runs under every solver. `test_check_package_name_invalid` also covers the CEP-26 rejection of unicode package names. (#6288)
+
+### Contributors
+
+* @conda-bot
+* @danyeaw
+* @dholth
+* @jsmolic
+* @jezdez
+* @JeanChristopheMorinPerso
+* @ForgottenProgramme
+* @hmaarrfk
+* @matthewfeickert
+* @soapy1
+* @travishathaway
+* @dependabot[bot]
+* @pre-commit-ci[bot]
+* @velonica0
+
+
+
 ## 26.9.1 (2026-10-05)
 
 ### Bug fixes
