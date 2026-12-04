@@ -626,7 +626,7 @@ def get_shlib_ext(host_platform):
     # Return the shared library extension.
     if host_platform.startswith("win"):
         return ".dll"
-    elif host_platform in ["osx", "darwin"]:
+    elif host_platform.startswith(("osx", "darwin")):
         return ".dylib"
     elif host_platform.startswith("linux") or host_platform.endswith("-wasm32"):
         return ".so"
@@ -803,7 +803,7 @@ def os_vars(m, prefix):
     get_default("LC_ALL")
     get_default("MAKEFLAGS")
     get_default("REQUESTS_CA_BUNDLE")
-    d["SHLIB_EXT"] = get_shlib_ext(m.config.host_platform)
+    d["SHLIB_EXT"] = get_shlib_ext(m.config.host_subdir)
     d["PATH"] = os.environ.copy()["PATH"]
 
     if not m.config.activate:
