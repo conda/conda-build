@@ -626,14 +626,14 @@ def get_shlib_ext(host_platform):
     # Return the shared library extension.
     if host_platform.startswith("win"):
         return ".dll"
-    elif host_platform.startswith(("osx", "darwin")):
+    elif host_platform.startswith("osx"):
         return ".dylib"
     elif host_platform.startswith("linux") or host_platform.endswith("-wasm32"):
         return ".so"
     elif host_platform == "noarch":
         # noarch packages should not contain shared libraries, use the system
         # platform if this is requested
-        return get_shlib_ext(sys.platform)
+        return get_shlib_ext(context._native_subdir())
     else:
         raise NotImplementedError(host_platform)
 

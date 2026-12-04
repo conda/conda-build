@@ -265,6 +265,11 @@ def test_get_shlib_ext(subdir: str, expected: str):
     assert get_shlib_ext(subdir) == expected
 
 
+def test_get_shlib_ext_noarch(mocker):
+    mocker.patch.object(context, "_native_subdir", return_value="osx-arm64")
+    assert get_shlib_ext("noarch") == ".dylib"
+
+
 @pytest.mark.parametrize(
     "target_platform,expected",
     [
