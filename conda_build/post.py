@@ -89,6 +89,12 @@ filetypes_for_platform = {
     "linux": (elffile,),
 }
 
+
+def _filetypes_for_subdir(subdir: str) -> tuple:
+    # Platforms like wasi have no shared-library linkage for us to inspect.
+    return filetypes_for_platform.get(subdir.split("-")[0], ())
+
+
 GNU_ARCH_MAP = {
     "ppc64le": "powerpc64le",
     "32": "i686",
@@ -1275,7 +1281,7 @@ def _show_linking_messages(
     for f in files:
         path = join(run_prefix, f)
         codefile = codefile_class(path, skip_symlinks=True)
-        if codefile not in filetypes_for_platform[subdir.split("-")[0]]:
+        if codefile not in _filetypes_for_subdir(subdir):
             continue
         warn_prelude = "WARNING ({},{})".format(pkg_name, f.replace(os.sep, "/"))
         err_prelude = "  ERROR ({},{})".format(pkg_name, f.replace(os.sep, "/"))
@@ -1388,7 +1394,7 @@ def check_overlinking_impl(
     for file in files:
         path = join(run_prefix, file)
         codefile = codefile_class(path, skip_symlinks=True)
-        if codefile in filetypes_for_platform[subdir.split("-")[0]]:
+        if codefile in _filetypes_for_subdir(subdir):
             files_to_inspect.append(file)
         filesu.append(file.replace("\\", "/"))
 
