@@ -3,7 +3,7 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /.github/workflows
+    directories: ["/.github/workflows"]
     schedule:
       interval: weekly
     groups:
@@ -26,13 +26,9 @@ updates:
     cooldown:
       default-days: 7
   - package-ecosystem: pip
-    directory: /docs/
+    directories: ["/docs/"]
     schedule:
       interval: monthly
-    allow:
-      # Allow only production updates for Sphinx
-      - dependency-name: sphinx
-        dependency-type: production
     groups:
       docs:
         patterns:

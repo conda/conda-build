@@ -14,7 +14,6 @@ conda/infrastructure:
   # [optional] to include repo in https://github.com/orgs/conda/projects/2
   - .github/workflows/issues.yml
   - .github/workflows/labels.yml
-  - .github/workflows/project.yml
 
   # [optional] stale bot workflows
   - .github/workflows/stale.yml
@@ -33,7 +32,6 @@ conda/infrastructure:
   # For repos whose test workflow is not named "Tests", add:
   #   with:
   #     tests_workflow: Test
-
   # [optional] slow test review workflow (requires durations/ from combine-durations)
   - src: templates/workflows/slow-tests.yml
     dst: .github/workflows/slow-tests.yml
@@ -44,7 +42,6 @@ conda/infrastructure:
   #     epic_number: '<epic issue number>'
   #     platforms:
   #       - Linux
-
   # [optional] general processes for the conda org
   - src: templates/HOW_WE_USE_GITHUB.md
     dst: HOW_WE_USE_GITHUB.md
