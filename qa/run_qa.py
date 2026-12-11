@@ -94,9 +94,18 @@ def show(cmd: list[str]) -> str:
     return " ".join(shlex.quote(str(part)) for part in cmd)
 
 
-def run(ctx: Context, cmd: list[str], log: str, *, record: bool = True) -> int:
+def run(
+    ctx: Context,
+    cmd: list[str],
+    log: str,
+    *,
+    record: bool = True,
+    extra_env: dict[str, str] | None = None,
+) -> int:
     """Run a command, echo its output, and append it to a log file."""
     line = show(cmd)
+    if extra_env:
+        line = " ".join(f"{key}={value}" for key, value in extra_env.items()) + " " + line
     if record:
         ctx.commands.append(line)
     print(f"$ {line}", flush=True)
@@ -104,7 +113,7 @@ def run(ctx: Context, cmd: list[str], log: str, *, record: bool = True) -> int:
         fh.write(f"$ {line}\n".encode())
         proc = subprocess.Popen(
             cmd,
-            env=ctx.env,
+            env={**ctx.env, **(extra_env or {})},
             cwd=ctx.workdir,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -131,8 +140,10 @@ def capture(ctx: Context, cmd: list[str]) -> str:
     return out
 
 
-def must_pass(ctx: Context, cmd: list[str], log: str) -> None:
-    code = run(ctx, cmd, log)
+def must_pass(
+    ctx: Context, cmd: list[str], log: str, *, extra_env: dict[str, str] | None = None
+) -> None:
+    code = run(ctx, cmd, log, extra_env=extra_env)
     if code:
         raise CheckFailed(f"exit {code} from: {show(cmd)}")
 
@@ -168,15 +179,21 @@ def package_files(ctx: Context, package: Path) -> tuple[Path, list[str]]:
     return dest, [name.replace("\\", "/") for name in files]
 
 
-def build(ctx: Context, recipe: str, pattern: str, where: str, *options: str) -> Path:
+def build(
+    ctx: Context,
+    recipe: str,
+    pattern: str,
+    where: str,
+    *options: str,
+    name: str = "",
+    extra_env: dict[str, str] | None = None,
+) -> Path:
     """Build and test a recipe, then return the package it produced."""
-    croot = ctx.workdir / "bld" / recipe
-    log = f"build-{recipe}.log"
-    must_pass(
-        ctx,
-        ctx.conda("build", *options, "--croot", str(croot), str(RECIPES / recipe)),
-        log,
-    )
+    name = name or recipe
+    croot = ctx.workdir / "bld" / name
+    log = f"build-{name}.log"
+    cmd = ctx.conda("build", *options, "--croot", str(croot), str(RECIPES / recipe))
+    must_pass(ctx, cmd, log, extra_env=extra_env)
     found = sorted((croot / where).glob(pattern))
     if len(found) != 1:
         names = [path.name for path in found]
@@ -197,10 +214,6 @@ def check_install(ctx: Context) -> str:
     if len(records) != 1:
         raise CheckFailed(f"expected one conda-build record, found {len(records)}")
     record = records[0]
-    imported = capture(
-        ctx, [sys.executable, "-c", "import conda_build; print(conda_build.__version__)"]
-    ).strip()
-
     solver = info.get("solver")
     solver = solver.get("name", "n/a") if isinstance(solver, dict) else solver or "n/a"
 
@@ -238,8 +251,6 @@ def check_install(ctx: Context) -> str:
     problems = []
     if record["version"] != ctx.args.expect_version:
         problems.append(f"installed {record['version']}, expected {ctx.args.expect_version}")
-    if imported != ctx.args.expect_version:
-        problems.append(f"conda_build.__version__ is {imported}")
     if info["platform"] != ctx.subdir:
         problems.append(f"conda platform is {info['platform']}, expected {ctx.subdir}")
     python_platform = sysconfig.get_platform()
@@ -250,6 +261,17 @@ def check_install(ctx: Context) -> str:
     if problems:
         raise CheckFailed("; ".join(problems))
     return f"{record['version']} {record['build']} on {info['platform']}, Python built for {python_platform}"
+
+
+def check_module_version(ctx: Context) -> str:
+    imported = capture(
+        ctx, [sys.executable, "-c", "import conda_build; print(conda_build.__version__)"]
+    ).strip()
+    if imported != ctx.args.expect_version:
+        raise CheckFailed(
+            f"`conda_build.__version__` is `{imported}`, the package is `{ctx.args.expect_version}`"
+        )
+    return f"`conda_build.__version__` is `{imported}`"
 
 
 def check_pip(ctx: Context) -> str:
@@ -293,6 +315,20 @@ def check_v0_compiled(ctx: Context) -> str:
 def check_v1_python(ctx: Context) -> str:
     package = build(ctx, "v1-py", "qa-v1-py-1.0.0-*.conda", "noarch")
     return f"built and tested `{package.name}`"
+
+
+def check_v1_python_utf8(ctx: Context) -> str:
+    # Before Python 3.15, output written to a pipe on Windows uses the ANSI
+    # code page. This repeats the v1 build with UTF-8 mode switched on.
+    package = build(
+        ctx,
+        "v1-py",
+        "qa-v1-py-1.0.0-*.conda",
+        "noarch",
+        name="v1-py-utf8",
+        extra_env={"PYTHONUTF8": "1"},
+    )
+    return f"built and tested `{package.name}` with `PYTHONUTF8=1`"
 
 
 def check_python_paths(ctx: Context) -> str:
@@ -457,12 +493,15 @@ def main() -> int:
 
     checks = [
         ("Install", check_install),
+        ("Module version", check_module_version),
         ("pip check", check_pip),
         ("Command line", check_cli),
         ("v0 recipe, noarch Python", check_v0_python),
         ("v0 recipe, compiled", check_v0_compiled),
         ("v1 recipe, noarch Python", check_v1_python),
     ]
+    if ON_WIN and sys.version_info < (3, 15):
+        checks.append(("v1 recipe, noarch Python, UTF-8 mode", check_v1_python_utf8))
     if args.python_item:
         checks += [
             ("Python package and path variables", check_python_paths),

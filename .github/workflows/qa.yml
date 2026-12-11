@@ -41,7 +41,9 @@ jobs:
             python: '3.13'
             env-channels: conda-canary/label/dev defaults
             build-channels: defaults
-          - runs-on: windows-latest
+          # windows-2022 has Visual Studio 2022, which the compiler package on
+          # defaults needs. windows-latest ships Visual Studio 2026.
+          - runs-on: windows-2022
             subdir: win-64
             python: '3.15'
             env-channels: conda-canary/label/dev defaults
@@ -55,6 +57,12 @@ jobs:
             env-channels: conda-canary/label/dev conda-forge
             build-channels: conda-forge
             python-item: true
+          # A Python older than 3.15, where UTF-8 mode is not the default.
+          - runs-on: windows-latest
+            subdir: win-64
+            python: '3.13'
+            env-channels: conda-canary/label/dev conda-forge
+            build-channels: conda-forge
           # Windows ARM64 uses Python 3.14 and conda-forge, like the canary
           # build. The bootstrap conda is x64, the tested environment is native.
           - runs-on: windows-11-arm
