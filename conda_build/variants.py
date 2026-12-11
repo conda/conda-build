@@ -109,6 +109,8 @@ SUFFIX_MAP = {
 
 @cache
 def _get_default_compilers(platform, py_ver):
+    if platform not in DEFAULT_COMPILERS:
+        return {}
     compilers = DEFAULT_COMPILERS[platform].copy()
     if platform == "win":
         if parse_version(py_ver) >= parse_version("3.5"):
