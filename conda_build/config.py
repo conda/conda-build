@@ -633,7 +633,14 @@ class Config:
                     work_dir = self.work_dir
                     if old_dir != work_dir:
                         rm_rf(work_dir)
-                        shutil.move(old_dir, work_dir)
+                        try:
+                            shutil.move(old_dir, work_dir)
+                        except FileNotFoundError:
+                            # Without a build id, old_dir is <croot>/work, shared
+                            # with every other process using this croot. One of
+                            # them may have moved or removed it since the check
+                            # above, so there is nothing left to carry over.
+                            pass
 
     @property
     def build_id(self):
