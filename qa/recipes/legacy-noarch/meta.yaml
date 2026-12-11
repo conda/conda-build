@@ -1,0 +1,32 @@
+package:
+  name: qa-legacy-noarch
+  version: 1.0.0
+
+source:
+  path: ./src
+
+build:
+  number: 0
+  # the pre-"noarch: python" mechanism, which generates link.py
+  noarch_python: True
+  script: {{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  entry_points:
+    - qa-legacy-noarch = qa_legacy_noarch:main
+
+requirements:
+  build:
+    - python
+    - pip
+    - setuptools
+  run:
+    - python
+
+test:
+  imports:
+    - qa_legacy_noarch
+  commands:
+    - qa-legacy-noarch
+
+about:
+  summary: Release candidate QA recipe (v0, legacy noarch_python)
+  license: BSD-3-Clause

@@ -1,0 +1,135 @@
+name: Release candidate QA
+
+# Runs the manual QA checks for a release candidate on the platforms the
+# release pilot has no machine for. The branch holds only this workflow and
+# its recipes, so pushing to it starts nothing else.
+
+on:
+  push:
+    branches:
+      - qa-26.11.0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CANDIDATE_VERSION: 26.11.0.52+g85afb5ba
+  RC_CHANNEL: conda-canary/label/conda-conda-build-rc-26.11.x
+
+jobs:
+  qa:
+    name: ${{ matrix.subdir }}, Python ${{ matrix.python }}, ${{ matrix.build-channels }}
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux and Windows x86-64 take dependencies from the dev label and
+          # defaults, like the canary build.
+          - runs-on: ubuntu-latest
+            subdir: linux-64
+            python: '3.15'
+            env-channels: conda-canary/label/dev defaults
+            build-channels: defaults
+          - runs-on: ubuntu-24.04-arm
+            subdir: linux-aarch64
+            python: '3.13'
+            env-channels: conda-canary/label/dev defaults
+            build-channels: defaults
+          - runs-on: windows-latest
+            subdir: win-64
+            python: '3.15'
+            env-channels: conda-canary/label/dev defaults
+            build-channels: defaults
+            python-item: true
+          # conda-forge ships Python 3.15 for Windows with the new directory
+          # layout, which is what the Windows path fixes are about.
+          - runs-on: windows-latest
+            subdir: win-64
+            python: '3.15'
+            env-channels: conda-canary/label/dev conda-forge
+            build-channels: conda-forge
+            python-item: true
+          # Windows ARM64 uses Python 3.14 and conda-forge, like the canary
+          # build. The bootstrap conda is x64, the tested environment is native.
+          - runs-on: windows-11-arm
+            subdir: win-arm64
+            python: '3.14'
+            env-channels: conda-forge
+            build-channels: conda-forge
+            bootstrap-architecture: x64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up a bootstrap conda
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          miniforge-version: latest
+          architecture: ${{ matrix.bootstrap-architecture }}
+          activate-environment: ''
+          auto-activate: false
+          run-post: false
+
+      - name: Install the candidate into a fresh environment
+        shell: bash -el {0}
+        env:
+          ENV_CHANNELS: ${{ matrix.env-channels }}
+          PYTHON_VERSION: ${{ matrix.python }}
+          SUBDIR: ${{ matrix.subdir }}
+          CONDA_CHANNEL_PRIORITY: flexible
+        run: |
+          channel_args=(--override-channels --channel "$RC_CHANNEL")
+          for channel in $ENV_CHANNELS; do
+            channel_args+=(--channel "$channel")
+          done
+          conda create --yes --prefix "$RUNNER_TEMP/qa-env" --platform "$SUBDIR" \
+            "${channel_args[@]}" \
+            "python=$PYTHON_VERSION" \
+            "$RC_CHANNEL::conda-build==$CANDIDATE_VERSION" \
+            pip
+
+      - name: Run QA
+        env:
+          BUILD_CHANNELS: ${{ matrix.build-channels }}
+          SUBDIR: ${{ matrix.subdir }}
+          PYTHON_ITEM: ${{ matrix.python-item && '--python-item' || '' }}
+        run: |
+          # The bootstrap conda's user configuration must not reach the tested one.
+          rm -f ~/.condarc
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python="$RUNNER_TEMP/qa-env/python.exe"
+          else
+            python="$RUNNER_TEMP/qa-env/bin/python"
+          fi
+          extra_args=()
+          for channel in $BUILD_CHANNELS; do
+            extra_args+=(--channel "$channel")
+          done
+          if [[ -n "$PYTHON_ITEM" ]]; then
+            extra_args+=("$PYTHON_ITEM")
+          fi
+          "$python" qa/run_qa.py \
+            --expect-version "$CANDIDATE_VERSION" \
+            --expect-subdir "$SUBDIR" \
+            --workdir "$RUNNER_TEMP/qa" \
+            "${extra_args[@]}"
+
+      - name: Upload logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-logs-${{ matrix.subdir }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/qa/logs
+          if-no-files-found: ignore
+          retention-days: 30

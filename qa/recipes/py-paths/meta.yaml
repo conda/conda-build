@@ -1,0 +1,33 @@
+package:
+  name: qa-py-paths
+  version: 1.0.0
+
+source:
+  path: .
+
+build:
+  number: 0
+  script: {{ PYTHON }} build_pkg.py
+  entry_points:
+    - qa-py-paths = qa_py_paths:main
+
+requirements:
+  host:
+    - python
+    - pip
+    - setuptools
+  run:
+    - python
+
+test:
+  files:
+    - check_installed.py
+  imports:
+    - qa_py_paths
+  commands:
+    - qa-py-paths
+    - python check_installed.py
+
+about:
+  summary: Release candidate QA recipe (v0, Python package, checks path variables)
+  license: BSD-3-Clause

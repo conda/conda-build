@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qa-v1-py"
+version = "1.0.0"
+description = "QA package"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["qa_v1_py"]

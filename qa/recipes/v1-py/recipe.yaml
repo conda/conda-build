@@ -1,0 +1,35 @@
+schema_version: 1
+
+context:
+  version: "1.0.0"
+
+package:
+  name: qa-v1-py
+  version: ${{ version }}
+
+source:
+  path: ./src
+
+build:
+  number: 0
+  noarch: python
+  script: ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+
+requirements:
+  host:
+    - python >=3.10
+    - pip
+    - setuptools
+  run:
+    - python >=3.10
+
+tests:
+  - python:
+      imports:
+        - qa_v1_py
+  - script:
+      - python -c "import qa_v1_py; raise SystemExit(qa_v1_py.main())"
+
+about:
+  summary: Release candidate QA recipe (v1, noarch python)
+  license: BSD-3-Clause

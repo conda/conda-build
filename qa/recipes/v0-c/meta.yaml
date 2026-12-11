@@ -1,0 +1,25 @@
+package:
+  name: qa-v0-c
+  version: 1.0.0
+
+source:
+  path: .
+
+build:
+  number: 0
+
+requirements:
+  build:
+    - {{ compiler('c') }}
+  host:
+    - zlib
+
+test:
+  commands:
+    - qa-hello
+    - otool -L $PREFIX/bin/qa-hello | grep "@rpath/libz"  # [osx]
+    - ldd $PREFIX/bin/qa-hello | grep libz  # [linux]
+
+about:
+  summary: Release candidate QA recipe (v0, compiled, links zlib)
+  license: BSD-3-Clause

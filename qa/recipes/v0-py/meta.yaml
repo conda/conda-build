@@ -1,0 +1,36 @@
+{% set version = "1.0.0" %}
+
+package:
+  name: qa-v0-py
+  version: {{ version }}
+
+source:
+  path: ./src
+
+build:
+  number: 0
+  noarch: python
+  script: {{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  entry_points:
+    - qa-v0-py = qa_v0_py:main
+
+requirements:
+  host:
+    - python >=3.10
+    - pip
+    - setuptools
+  run:
+    - python >=3.10
+
+test:
+  imports:
+    - qa_v0_py
+  requires:
+    - pip
+  commands:
+    - qa-v0-py
+    - pip check
+
+about:
+  summary: Release candidate QA recipe (v0, noarch python)
+  license: BSD-3-Clause
