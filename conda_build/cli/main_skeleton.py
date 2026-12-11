@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from conda.base.context import context
 
 from .. import api
-from ..config import Config
+from ..config import get_or_merge_config
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser, Namespace
@@ -56,7 +56,7 @@ def execute(args: Sequence[str] | None = None) -> int:
     parser, parsed = parse_args(args)
     context.__init__(argparse_args=parsed)
 
-    config = Config(**parsed.__dict__)
+    config = get_or_merge_config(None, **parsed.__dict__)
 
     if not parsed.repo:
         parser.print_help()
