@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conda_build.config import Config, get_or_merge_config
-from conda_build.utils import on_win
+from conda_build.utils import on_win, rm_rf
 
 
 @pytest.fixture
@@ -58,6 +58,35 @@ def test_keep_old_work(config: Config, build_id: str, tmp_path: Path):
     assert not orig_dir.exists()
     assert len(os.listdir(config.work_dir)) == 1
     assert Path(config.work_dir, magic).exists()
+
+
+def test_compute_build_id_work_dir_vanished(
+    config: Config,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """
+    Without a build id the work directory is ``<croot>/work``, shared by every
+    process that uses the same croot. Another process may move it away between
+    the check for an old work directory and the move into the new build folder.
+    """
+    config.croot = tmp_path
+    shared_work_dir = Path(config.work_dir)
+    assert shared_work_dir == tmp_path / "work"
+
+    def rm_rf_then_lose_work_dir(path: str) -> None:
+        # last call before the move, stands in for the other process
+        rm_rf(path)
+        shared_work_dir.rmdir()
+
+    monkeypatch.setattr("conda_build.config.rm_rf", rm_rf_then_lose_work_dir)
+
+    config.compute_build_id("a_new_name")
+
+    # the build id is set and there was nothing to carry over
+    assert config.build_id.startswith("a_new_name_")
+    assert Path(config.work_dir) == tmp_path / config.build_id / "work"
+    assert not os.listdir(config.work_dir)
 
 
 @pytest.mark.skipif(on_win, reason="Windows uses only the short prefix")
