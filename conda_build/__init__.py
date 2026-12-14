@@ -30,17 +30,3 @@ sub_commands = [
     "render",
     "skeleton",
 ]
-
-# Skip context logic for doc generation since we don't install all dependencies in the CI doc build environment,
-# see .readthedocs.yml file
-try:
-    import os
-
-    from conda.base.context import reset_context
-
-    # Disallow softlinks. This avoids a lot of dumb issues, at the potential cost of disk space.
-    os.environ["CONDA_ALLOW_SOFTLINKS"] = "false"
-    reset_context()
-
-except ImportError:
-    pass

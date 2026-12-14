@@ -81,6 +81,11 @@ log = getLogger(__name__)
 LANGUAGES = ("PERL", "LUA", "R", "NUMPY", "PYTHON")
 R_PACKAGES = ("r-base", "mro-base", "r-impl")
 
+# Disallow soft links in the environments conda-build creates. This avoids a lot of
+# issues, at the potential cost of disk space. Only set it while linking: conda imports
+# conda_build whenever it loads plugins, so an import-time default changed every command.
+_NO_SOFTLINKS = {"CONDA_ALLOW_SOFTLINKS": "false"}
+
 
 def get_perl_ver(config):
     return ".".join(
@@ -1067,6 +1072,7 @@ def _clone_template_env(
             ],
             capture_output=True,
             text=True,
+            env={**os.environ, **_NO_SOFTLINKS},
         )
         if result.returncode == 0:
             return True
@@ -1442,16 +1448,17 @@ def _execute_actions(prefix, precs):
         *(prec for prec in precs if prec.name != "menuinst"),
     ]
 
-    progressive_fetch_extract = ProgressiveFetchExtract(precs)
-    progressive_fetch_extract.prepare()
+    with env_vars(_NO_SOFTLINKS, callback=reset_context):
+        progressive_fetch_extract = ProgressiveFetchExtract(precs)
+        progressive_fetch_extract.prepare()
 
-    stp = PrefixSetup(prefix, (), precs, (), [], ())
-    unlink_link_transaction = UnlinkLinkTransaction(stp)
+        stp = PrefixSetup(prefix, (), precs, (), [], ())
+        unlink_link_transaction = UnlinkLinkTransaction(stp)
 
-    log.debug(" %s(%r)", "PROGRESSIVEFETCHEXTRACT", progressive_fetch_extract)
-    progressive_fetch_extract.execute()
-    log.debug(" %s(%r)", "UNLINKLINKTRANSACTION", unlink_link_transaction)
-    unlink_link_transaction.execute()
+        log.debug(" %s(%r)", "PROGRESSIVEFETCHEXTRACT", progressive_fetch_extract)
+        progressive_fetch_extract.execute()
+        log.debug(" %s(%r)", "UNLINKLINKTRANSACTION", unlink_link_transaction)
+        unlink_link_transaction.execute()
 
 
 def _display_actions(prefix, precs):

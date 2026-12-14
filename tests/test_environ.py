@@ -4,17 +4,26 @@ from __future__ import annotations
 
 import os
 import platform
+import subprocess
+import sys
 from typing import TYPE_CHECKING
 
 import pytest
-from conda.base.context import context
+from conda.base.context import context, reset_context
 from conda.core.index import Index
 from conda.core.subdir_data import SubdirData
 from conda.models.channel import Channel
 from conda.models.match_spec import MatchSpec
 from conda.models.records import PackageRecord
 
-from conda_build.environ import _display_actions, _install_actions, create_env, os_vars
+from conda_build.environ import (
+    _clone_template_env,
+    _display_actions,
+    _execute_actions,
+    _install_actions,
+    create_env,
+    os_vars,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -241,3 +250,52 @@ def test_build_variable_defaults_to_architecture_based_distro(testing_metadata):
 
     # Verify BUILD uses default cos6 or cos7 (not a custom cdt_name)
     assert "conda_cos6" in env_vars["BUILD"] or "conda_cos7" in env_vars["BUILD"]
+
+
+def test_import_leaves_allow_softlinks_alone():
+    # conda imports conda_build.plugin whenever it loads plugins, so the import
+    # must not change settings for every conda command
+    env = {k: v for k, v in os.environ.items() if k != "CONDA_ALLOW_SOFTLINKS"}
+    code = (
+        "import os, conda_build.plugin; print(os.environ.get('CONDA_ALLOW_SOFTLINKS'))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == "None"
+
+
+def test_execute_actions_disallows_softlinks(tmp_path: Path, mocker: MockerFixture):
+    mocker.patch("conda_build.environ.ProgressiveFetchExtract")
+    transaction = mocker.patch("conda_build.environ.UnlinkLinkTransaction")
+    seen = []
+    transaction.return_value.execute.side_effect = lambda: seen.append(
+        context.allow_softlinks
+    )
+    try:
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setenv("CONDA_ALLOW_SOFTLINKS", "true")
+            reset_context()
+            _execute_actions(str(tmp_path), [])
+            # the user's setting applies again afterwards
+            assert context.allow_softlinks
+    finally:
+        reset_context()
+    assert seen == [False]
+
+
+def test_clone_template_env_disallows_softlinks(tmp_path: Path, mocker: MockerFixture):
+    record = PackageRecord(name="test", version="1", build="0", build_number=0)
+    template = mocker.patch("conda_build.environ.PrefixData").return_value
+    template.iter_records.return_value = [record]
+    template.get.return_value = record
+    run = mocker.patch(
+        "conda_build.environ.subprocess.run", return_value=mocker.Mock(returncode=0)
+    )
+
+    assert _clone_template_env(tmp_path / "template", tmp_path / "prefix", (record,))
+    assert run.call_args.kwargs["env"]["CONDA_ALLOW_SOFTLINKS"] == "false"
