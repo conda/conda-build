@@ -25,7 +25,7 @@ conda/infrastructure:
     with:
       win_arm64: true
       conda_build_arguments: >-
-        ${{ matrix.subdir == 'win-arm64' && '--override-channels -c conda-forge --python 3.14' || '' }}
+        ${{ matrix.subdir == 'win-arm64' && '--override-channels -c conda-forge --python 3.14' || '-c conda-canary/label/dev' }}
 
   # [optional] slow test review workflow (requires durations/ from combine-durations)
   - src: templates/workflows/slow-tests.yml
