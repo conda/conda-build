@@ -33,6 +33,7 @@ from ..utils import ensure_list, get_logger, on_win
 
 if TYPE_CHECKING:
     import argparse
+    from typing import TextIO
 
     from rattler_build.progress import LogEvent
 
@@ -72,6 +73,18 @@ class RecipeResult:
         return bool(self.outputs) and not self.failed
 
 
+def _stream_text(text: str, stream: TextIO) -> str:
+    """Keep redirected output readable on streams with a limited character set."""
+    encoding = getattr(stream, "encoding", None)
+    if encoding and not text.isascii():
+        try:
+            text.encode(encoding)
+        except UnicodeEncodeError:
+            text = text.replace("✅", "[OK]").replace("❌", "[FAILED]")
+            return text.encode(encoding, "backslashreplace").decode(encoding)
+    return text
+
+
 class CondaProgressCallback(SimpleProgressCallback):
     def __init__(self, show_logs: bool = True):
         super().__init__()
@@ -82,7 +95,8 @@ class CondaProgressCallback(SimpleProgressCallback):
             return
 
         level_name = {"error": "error", "warn": "warning"}.get(event.level, "info")
-        getattr(log, level_name)(event.message)
+        stream = sys.stdout if level_name == "info" else sys.stderr
+        getattr(log, level_name)(_stream_text(event.message, stream))
 
 
 def check_arguments_rattler(
@@ -664,18 +678,21 @@ def run_rattler(
     print(f"{succeeded_outputs} succeeded, {failed_outputs} failed.\n")
     print("Details:")
 
+    def print_detail(line: str) -> None:
+        print(_stream_text(line, sys.stdout))
+
     for recipe in recipe_results:
         recipe_icon = "❌" if recipe.failed else "✅"
-        print(f"- {recipe_icon} {Path(recipe.recipe_path).resolve()}")
+        print_detail(f"- {recipe_icon} {Path(recipe.recipe_path).resolve()}")
 
         if recipe.outputs:
             for output in recipe.outputs:
                 if output.success:
-                    print(f"  - ✅ {output.name}: Succeeded")
+                    print_detail(f"  - ✅ {output.name}: Succeeded")
                 else:
-                    print(f"  - ❌ {output.name}: {output.error}")
+                    print_detail(f"  - ❌ {output.name}: {output.error}")
         elif recipe.error:
-            print(f"  - ❌ recipe: {recipe.error}")
+            print_detail(f"  - ❌ recipe: {recipe.error}")
 
     failed = [r for r in recipe_results if r.failed]
     if failed:
