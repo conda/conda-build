@@ -88,10 +88,7 @@ class CondaProgressCallback(SimpleProgressCallback):
 
 
 def check_arguments_rattler(
-    command: str,
-    parsed: argparse.Namespace,
-    parsed_only_recipe: argparse.Namespace,
-    config: Config,
+    command: str, parsed: argparse.Namespace, parsed_only_recipe: argparse.Namespace
 ) -> None:
     """Validate that arguments are compatible with rattler CLI commands.
 
@@ -105,17 +102,7 @@ def check_arguments_rattler(
             from the main argument parser.
         parsed_only_recipe: Namespace object containing only the recipe file as
             an argument.
-        config: Build configuration used to check the dependency cutoff.
     """
-
-    policy = config.exclude_newer_policy
-    if policy is not None and policy.active:
-        if not hasattr(rattler_build, "ExcludeNewer"):
-            raise CondaBuildUserError(
-                "The installed py-rattler-build does not support exclude-newer "
-                "policies for v1 recipes. Install a version with build, test, "
-                "and debug policy support."
-            )
 
     diff = {
         k: v for k, v in vars(parsed).items() if vars(parsed_only_recipe).get(k) != v
@@ -193,6 +180,13 @@ def exclude_newer_arguments(config: Config, channels: list[str]) -> dict:
     policy = config.exclude_newer_policy
     if policy is None or not policy.active:
         return {}
+
+    if not hasattr(rattler_build, "ExcludeNewer"):
+        raise CondaBuildUserError(
+            "The installed py-rattler-build does not support exclude-newer "
+            "policies for v1 recipes. Install a version with build, test, "
+            "and debug policy support."
+        )
 
     def as_datetime(cutoff):
         return datetime.fromtimestamp(cutoff, UTC) if cutoff is not None else None
@@ -380,15 +374,12 @@ def process_recipe(
                     # tests are run in a different directory than build, so we need to add the build
                     # directory manually as a file:// channel
                     test_channels = [Path(output_dir).resolve().as_uri(), *channels]
-                    test_cutoff_arguments = exclude_newer_arguments(
-                        config, test_channels
-                    )
 
                     test_results = run_v1_tests(
                         pkg,
+                        config=config,
                         channels=test_channels,
                         show_logs=show_logs,
-                        **test_cutoff_arguments,
                     )
                 except RattlerBuildError as e:
                     result.outputs.append(
@@ -452,7 +443,7 @@ def is_v1_package(package_path: str | os.PathLike) -> bool:
 
 
 def run_v1_tests(
-    package: Package, *, channels: list[str], show_logs: bool, **cutoff_arguments
+    package: Package, *, config: Config, channels: list[str], show_logs: bool
 ) -> list:
     """Run v1 package tests, including ``downstream`` tests."""
     return package.run_tests(
@@ -461,7 +452,7 @@ def run_v1_tests(
             "strict" if str(context.channel_priority) == "strict" else "disabled"
         ),
         progress_callback=CondaProgressCallback(show_logs=show_logs),
-        **cutoff_arguments,
+        **exclude_newer_arguments(config, channels),
     )
 
 
@@ -491,6 +482,7 @@ def test_v1_package(package_path: str | os.PathLike, config: Config) -> bool:
     try:
         results = run_v1_tests(
             package,
+            config=config,
             channels=list(all_channel_urls(channels, subdirs=("",))),
             show_logs=config.verbose,
         )
