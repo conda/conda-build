@@ -33,9 +33,9 @@ of the configured conda solver. Older bindings report an error when a cutoff is
 requested.
 
 Publication dates limit dependency selection but do not guarantee an identical
-rebuild. The conda solver policy prefers ``indexed_timestamp`` when available and
-otherwise uses the package's ``timestamp``. Rattler-build currently uses
-``timestamp``. Packages without timestamps remain eligible with both backends.
+rebuild. Conda and rattler-build both prefer ``indexed_timestamp`` when available
+and otherwise use the package's ``timestamp``. Packages without timestamps remain
+eligible with both backends.
 
 .. raw:: html
 
