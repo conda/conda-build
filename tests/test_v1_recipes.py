@@ -1,15 +1,21 @@
 # Copyright (C) 2014 Anaconda, Inc
 # SPDX-License-Identifier: BSD-3-Clause
 
+import io
 import json
+import logging
 import os
+import sys
+from types import SimpleNamespace
 
+import pytest
 from rattler_build.package import Package
 from rattler_build.render import RenderConfig
 from rattler_build.stage0 import Stage0Recipe
 from rattler_build.tool_config import PlatformConfig
 from rattler_build.variant_config import VariantConfig
 
+from conda_build._rattler_build import compat
 from conda_build._rattler_build.compat import run_rattler
 from conda_build.cli import main_build
 from conda_build.config import Config
@@ -235,3 +241,42 @@ build:
     built_pkgs = list((root_dir / "noarch").glob("test-root-dir-1.0-*.conda"))
 
     assert len(built_pkgs) == 1
+
+
+@pytest.mark.parametrize(
+    "encoding, ok, failed", [("cp1252", "[OK]", "[FAILED]"), ("utf-8", "✅", "❌")]
+)
+@pytest.mark.parametrize("success", [True, False])
+def test_build_summary_encoding(tmp_path, monkeypatch, encoding, ok, failed, success):
+    _, args = main_build.parse_args([str(tmp_path)])
+    result = compat.RecipeResult(
+        recipe_path=str(tmp_path / "recipe.yaml"),
+        outputs=[
+            compat.OutputResult(
+                name="demo", success=success, error=None if success else "bad input"
+            )
+        ],
+    )
+    monkeypatch.setattr(compat, "process_recipe", lambda **kwargs: result)
+    stream = io.TextIOWrapper(io.BytesIO(), encoding=encoding, write_through=True)
+    monkeypatch.setattr(sys, "stdout", stream)
+
+    status = run_rattler("build", args, Config(**vars(args)))
+
+    assert status == (0 if success else 1)
+    text = stream.buffer.getvalue().decode(encoding)
+    marker = ok if success else failed
+    assert f"- {marker} " in text and "recipe.yaml" in text
+    assert f"- {marker} demo: {'Succeeded' if success else 'bad input'}" in text
+
+
+def test_progress_log_encoding(monkeypatch):
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", write_through=True)
+    monkeypatch.setattr(sys, "stdout", stream)
+    monkeypatch.setattr(compat.log, "handlers", [logging.StreamHandler(stream)])
+
+    compat.CondaProgressCallback().on_log(
+        SimpleNamespace(level="info", message="╰─ build café")
+    )
+
+    assert "build café" in stream.buffer.getvalue().decode("cp1252")
