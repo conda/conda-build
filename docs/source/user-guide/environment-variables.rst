@@ -259,6 +259,14 @@ source either with git_url or path.
    * - GIT_DESCRIBE_TAG
      - String denoting the most recent tag from the current
        commit, based on the output of ``git describe --tags``.
+   * - GIT_DESCRIBE_TAG_PEP440
+     - String denoting a PEP 440 version derived from the most
+       recent tag. For the tag ``1.2.3`` this is ``1.2.3`` on the
+       tagged commit and, for example, ``1.2.3.post4+5648ae6``
+       four commits later, where ``5648ae6`` is the commit
+       short-hash. The value is the string ``None`` if the tag
+       cannot be converted, for example ``release-1.2.3``. Not
+       defined if no tag is reachable from the current commit.
    * - GIT_FULL_HASH
      - String with the full SHA1 of the current HEAD.
 
