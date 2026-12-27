@@ -106,6 +106,21 @@ def test_python_variants(testing_workdir, testing_config, as_yaml):
     assert python_reqs_set == expected
 
 
+def test_variant_versions_match_exactly(testing_config):
+    rendered = api.render(
+        os.path.join(variants_dir, "variant_recipe"),
+        config=testing_config,
+        variants={"python": ["3.1", "3.10"]},
+        finalize=False,
+        bypass_env_check=True,
+    )
+    assert len(rendered) == 2
+    for meta, _, _ in rendered:
+        assert [row["python"] for row in meta.config.variants] == [
+            meta.config.variant["python"]
+        ]
+
+
 def test_use_selectors_in_variants(testing_workdir, testing_config):
     testing_config.variant_config_files = [
         os.path.join(variants_dir, "selector_conda_build_config.yaml")

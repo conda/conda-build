@@ -896,7 +896,7 @@ def distribute_variants(
             key=lambda key: VersionOrder(key.split(" ")[0]),
         )[-1]
         variants = filter_by_key_value(
-            variants, "python", version, "noarch_python_reduction"
+            variants, "python", [version], "noarch_python_reduction"
         )
 
     # store these for reference later
@@ -945,7 +945,7 @@ def distribute_variants(
         for key, values in conform_dict.items():
             mv.config.variants = (
                 filter_by_key_value(
-                    mv.config.variants, key, values, "distribute_variants_reduction"
+                    mv.config.variants, key, [values], "distribute_variants_reduction"
                 )
                 or mv.config.variants
             )
