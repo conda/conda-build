@@ -444,6 +444,25 @@ def test_pin_expression_works_with_python_prereleases(testing_config):
 
 
 @pytest.mark.benchmark
+@pytest.mark.parametrize("unused_axes", [0, 6, 10])
+def test_render_unused_variant_axes(testing_config, unused_axes):
+    # The global matrix grows from 2 to 2,048 rows, but only Python matters.
+    variants = {f"pin_{i}": ["1"] for i in range(500)}
+    variants.update({f"axis_{i}": ["1", "2"] for i in range(unused_axes)})
+    variants["python"] = ["3.11", "3.12"]
+
+    rendered = api.render(
+        os.path.join(variants_dir, "variant_recipe"),
+        config=testing_config,
+        variants=variants,
+        finalize=False,
+        bypass_env_check=True,
+    )
+    versions = sorted(m.config.variant["python"] for m, _, _ in rendered)
+    assert versions == ["3.11", "3.12"]
+
+
+@pytest.mark.benchmark
 def test_pin_subpackage_benchmark(testing_config):
     # Performance regression test for https://github.com/conda/conda-build/pull/5224
     recipe = os.path.join(metadata_dir, "_pin_subpackage_benchmark")

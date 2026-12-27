@@ -79,9 +79,8 @@ from .utils import (
     tar_xf,
 )
 from .variants import (
-    filter_by_key_value,
-    get_package_variants,
-    list_of_dicts_to_dict_of_lists,
+    _get_variant_matrix,
+    _VariantMatrix,
 )
 
 if TYPE_CHECKING:
@@ -886,18 +885,14 @@ def distribute_variants(
     ] = {}
     need_source_download = True
 
-    # don't bother distributing python if it's a noarch package, and figure out
-    # which python version we prefer. `python_age` can use used to tweak which
-    # python gets used here.
+    variants = _VariantMatrix.wrap(variants)
     if metadata.noarch or metadata.noarch_python:
-        # filter variants by the newest Python version
-        version = sorted(
-            {version for variant in variants if (version := variant.get("python"))},
-            key=lambda key: VersionOrder(key.split(" ")[0]),
-        )[-1]
-        variants = filter_by_key_value(
-            variants, "python", version, "noarch_python_reduction"
+        # Only the newest Python is needed for noarch packages.
+        version = max(
+            (v for v in variants.column("python") if v),
+            key=lambda v: VersionOrder(v.split(" ")[0]),
         )
+        variants.restrict("python", [version], "noarch_python_reduction")
 
     # store these for reference later
     metadata.config.variants = variants
@@ -905,13 +900,7 @@ def distribute_variants(
     #     used mostly, and can be reduced
     metadata.config.input_variants = variants
 
-    metadata.config.variant = variants[0]
-
-    recipe_requirements = metadata.extract_requirements_text()
-    recipe_package_and_build_text = metadata.extract_package_and_build_text()
-    recipe_text = recipe_package_and_build_text + recipe_requirements
-    if hasattr(recipe_text, "decode"):
-        recipe_text = recipe_text.decode()
+    metadata.config.variant = variants.first()
 
     used_variables = metadata.get_used_loop_vars(force_global=False)
     top_loop = metadata.get_reduced_variant_set(used_variables)
@@ -919,7 +908,6 @@ def distribute_variants(
     # defer potentially expensive copy of input variants list
     # until after reduction of the list for each variant
     # since the initial list can be very long
-    all_variants = metadata.config.variants
     metadata.config.variants = []
 
     for variant in top_loop:
@@ -928,42 +916,14 @@ def distribute_variants(
         get_all_replacements(variant)
         mv = metadata.copy()
         mv.config.variant = variant
-        # start with shared list:
-        mv.config.variants = all_variants
-
         pin_run_as_build = variant.get("pin_run_as_build", {})
         if mv.numpy_xx and "numpy" not in pin_run_as_build:
             pin_run_as_build["numpy"] = {"min_pin": "x.x", "max_pin": "x.x"}
 
-        conform_dict = {}
-        for key in used_variables:
-            # We use this variant in the top-level recipe.
-            # constrain the stored variants to only this version in the output
-            #     variant mapping
-            conform_dict[key] = variant[key]
+        # Restrict only the top-level axes. Outputs can still use any other axis.
+        mv.config.variants = variants.select(variant, used_variables, pin_run_as_build)
 
-        for key, values in conform_dict.items():
-            mv.config.variants = (
-                filter_by_key_value(
-                    mv.config.variants, key, values, "distribute_variants_reduction"
-                )
-                or mv.config.variants
-            )
-        # copy variants before we start modifying them,
-        # but after we've reduced the list via the conform_dict filter
-        mv.config.variants = mv.config.copy_variants()
-        get_all_replacements(mv.config.variants)
-        pin_run_as_build = variant.get("pin_run_as_build", {})
-        if mv.numpy_xx and "numpy" not in pin_run_as_build:
-            pin_run_as_build["numpy"] = {"min_pin": "x.x", "max_pin": "x.x"}
-
-        numpy_pinned_variants = []
-        for _variant in mv.config.variants:
-            _variant["pin_run_as_build"] = pin_run_as_build
-            numpy_pinned_variants.append(_variant)
-        mv.config.variants = numpy_pinned_variants
-
-        mv.config.squished_variants = list_of_dicts_to_dict_of_lists(mv.config.variants)
+        mv.config.squished_variants = mv.get_variants_as_dict_of_lists()
 
         if mv.needs_source_for_render and mv.variant_in_source:
             mv.parse_again()
@@ -1072,16 +1032,17 @@ def render_recipe(
             try_download(m, no_download_source=no_download_source)
 
         if m.final:
-            if not getattr(m.config, "variants", None):
+            if not getattr(m.config, "_variants", None):
                 m.config.ignore_system_variants = True
                 if isfile(cbc_yaml := join(m.path, "conda_build_config.yaml")):
                     m.config.variant_config_files = [cbc_yaml]
-                m.config.variants = get_package_variants(m, variants=variants)
-                m.config.variant = m.config.variants[0]
+                matrix = _get_variant_matrix(m, variants=variants)
+                m.config.variants = matrix
+                m.config.variant = matrix.first()
             return [MetaDataTuple(m, False, False)]
         else:
             # merge any passed-in variants with any files found
-            variants = get_package_variants(m, variants=variants)
+            variants = _get_variant_matrix(m, variants=variants)
 
             # when building, we don't want to fully expand all outputs into metadata, only expand
             #    whatever variants we have (i.e. expand top-level variants, not output-only variants)

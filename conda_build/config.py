@@ -30,7 +30,7 @@ from .utils import (
     on_win,
     rm_rf,
 )
-from .variants import get_default_variant
+from .variants import _VariantMatrix, get_default_variant
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -889,11 +889,39 @@ class Config:
         for folder in self.bldpkgs_dirs:
             rm_rf(folder)
 
+    def variants_for(self, keys):
+        """Vary the requested axes and their zip partners, retaining full rows.
+
+        Independent axes stay at their first value. Explicit row lists have
+        no known factorization and are returned unchanged.
+        """
+        return self._variants.expand(keys)
+
+    def input_variants_for(self, keys):
+        """Like variants_for, before restricting to the current output."""
+        return self._input_variants.expand(keys)
+
+    @property
+    def variants(self):
+        return self._variants.materialize() if self._variants is not None else None
+
+    @variants.setter
+    def variants(self, value):
+        self._variants = _VariantMatrix.wrap(value) if value is not None else None
+
+    @property
+    def input_variants(self):
+        return self._input_variants.materialize()
+
+    @input_variants.setter
+    def input_variants(self, value):
+        self._input_variants = _VariantMatrix.wrap(value)
+
     def copy(self) -> Config:
         new = copy.copy(self)
         new.variant = self._copy_variants(self.variant)
-        if hasattr(self, "variants"):
-            new.variants = self.copy_variants()
+        if hasattr(self, "_variants"):
+            new._variants = self._copy_variants(self._variants)
         return new
 
     def _copy_variants(self, variant_or_list: T) -> T:

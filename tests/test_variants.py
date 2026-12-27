@@ -13,6 +13,7 @@ import yaml
 from conda.common.compat import on_mac
 
 from conda_build import api, exceptions
+from conda_build.metadata import MetaData
 from conda_build.utils import ensure_list, package_has_file
 from conda_build.variants import (
     combine_specs,
@@ -270,6 +271,39 @@ def test_git_variables_with_variants(testing_config):
     )[0][0]
     assert metadata.version() == "1.20.2"
     assert metadata.build_number() == 0
+
+
+def test_projection_keeps_zip_partners_and_full_input(testing_config):
+    variants = {
+        "python": ["3.11", "3.12"],
+        "abi": ["a", "b"],
+        "unused": ["x", "y"],
+        "zip_keys": [["python", "abi"]],
+    }
+    rendered = api.render(
+        os.path.join(variants_dir, "variant_recipe"),
+        config=testing_config,
+        variants=variants,
+        finalize=False,
+        bypass_env_check=True,
+    )
+    config = rendered[0][0].config
+    rows = config.input_variants_for({"python"})
+    assert [(r["python"], r["abi"]) for r in rows] == [("3.11", "a"), ("3.12", "b")]
+    assert len(config.variants_for({"python"})) == 1
+    assert len(config.input_variants) == 4
+    assert {r["unused"] for r in config.variants} == {"x", "y"}
+    config.variants.pop()
+    assert len(config.variants) == 1
+
+
+def test_explicit_rows_stay_paired(testing_metadata):
+    rows = [
+        {"python": "3.11", "numpy": "1.26"},
+        {"python": "3.12", "numpy": "2"},
+    ]
+    testing_metadata.config.variants = rows
+    assert testing_metadata.get_reduced_variant_set({"python", "numpy"}) == rows
 
 
 def test_variant_input_with_zip_keys_keeps_zip_keys_list():
@@ -547,6 +581,22 @@ def test_build_run_exports_act_on_host(caplog):
         arch="64",
     )
     assert "failed to get package records, retrying" not in caplog.text
+
+
+def test_output_script_uses_selected_variant(tmp_path):
+    (tmp_path / "meta.yaml").write_text(
+        "package:\n  name: parent\n  version: 1\n"
+        'outputs:\n  - name: child\n    script: "{{ flavor }}.sh"\n'
+    )
+    for flavor in ("red", "blue"):
+        (tmp_path / f"{flavor}.sh").write_text(f"echo ${flavor}_flag\n")
+    variant = {"flavor": "red", "red_flag": "1", "blue_flag": "2"}
+    parent = MetaData(tmp_path, variant=variant)
+
+    # Finalization can select a different variant from the parent's first pass.
+    parent.config.variant["flavor"] = "blue"
+    child = parent.get_output_metadata(parent.get_rendered_output("child"))
+    assert child.get_used_vars() & {"red_flag", "blue_flag"} == {"blue_flag"}
 
 
 def test_detect_variables_in_build_and_output_scripts():

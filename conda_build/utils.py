@@ -2080,34 +2080,33 @@ def ensure_valid_spec(spec: str | MatchSpec, warn: bool = False) -> str | MatchS
 
 
 def insert_variant_versions(requirements_dict, variant, env):
-    build_deps = ensure_list(requirements_dict.get("build")) + ensure_list(
-        requirements_dict.get("host")
-    )
     reqs = ensure_list(requirements_dict.get(env))
-    for key, val in variant.items():
-        regex = re.compile(r"^({})(?:\s*$)".format(key.replace("_", "[-_]")))
-        matches = [regex.match(pkg) for pkg in reqs]
-        if any(matches):
-            for i, x in enumerate(matches):
-                if x and (env in ("build", "host") or x.group(1) in build_deps):
-                    del reqs[i]
-                    if not isinstance(val, str):
-                        val = val[0]
-                    reqs.insert(i, ensure_valid_spec(" ".join((x.group(1), val))))
+    if not reqs:
+        return
 
-    xx_re = re.compile(r"([0-9a-zA-Z\.\-\_]+)\s+x\.x")
+    build_deps = None
+    if env not in ("build", "host"):
+        build_deps = set(ensure_list(requirements_dict.get("build"))) | set(
+            ensure_list(requirements_dict.get("host"))
+        )
 
-    matches = [xx_re.match(pkg) for pkg in reqs]
-    if any(matches):
-        for i, x in enumerate(matches):
-            if x:
-                del reqs[i]
-                reqs.insert(
-                    i,
-                    ensure_valid_spec(" ".join((x.group(1), variant.get(x.group(1))))),
-                )
-    if reqs:
-        requirements_dict[env] = reqs
+    for i, req in enumerate(reqs):
+        # Only bare names match a variant key. Keep the package spelling in the
+        # requirement, e.g. r-base uses the r_base pin.
+        name = req.rstrip()
+        key = name.replace("-", "_")
+        if key not in variant or (build_deps is not None and name not in build_deps):
+            continue
+        value = variant[key]
+        if not isinstance(value, str):
+            value = value[0]
+        reqs[i] = ensure_valid_spec(f"{name} {value}")
+
+    for i, req in enumerate(reqs):
+        if match := re.match(r"([0-9a-zA-Z._-]+)\s+x\.x", req):
+            name = match.group(1)
+            reqs[i] = ensure_valid_spec(" ".join((name, variant.get(name))))
+    requirements_dict[env] = reqs
 
 
 def match_peer_job(target_matchspec, other_m, this_m=None):

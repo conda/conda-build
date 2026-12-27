@@ -90,9 +90,9 @@ from .utils import (
     write_bat_activation_text,
 )
 from .variants import (
-    dict_of_lists_to_list_of_dicts,
+    _get_variant_matrix,
+    _VariantMatrix,
     get_default_variant,
-    get_package_variants,
     set_language_env_vars,
 )
 
@@ -2356,7 +2356,6 @@ def build(
         try_download(m, no_download_source=False)
 
     if post in [False, None]:
-        get_all_replacements(m.config.variants)
         get_all_replacements(m.config.variant)
         output_metas = expand_outputs([(m, need_source_download, need_reparse_in_env)])
         if len(output_metas):
@@ -2641,7 +2640,6 @@ def build(
             # is distributing the matrix of used variables.
 
             for output_d, m in outputs:
-                get_all_replacements(m.config.variants)
                 get_all_replacements(m.config.variant)
                 if m.skip():
                     print(utils.get_skip_message(m))
@@ -3520,7 +3518,7 @@ def test(
                 rewrite_stdout_env=rewrite_env,
             )
             log_stats(test_stats, f"testing {metadata.name()}")
-            if stats is not None and metadata.config.variants:
+            if stats is not None and metadata.config._variants:
                 stats[stats_key(metadata, f"test_{metadata.name()}")] = test_stats
             if os.path.exists(join(metadata.config.test_dir, "TEST_FAILED")):
                 raise subprocess.CalledProcessError(-1, "")
@@ -3636,9 +3634,9 @@ def build_tree(
 
                 if not metadata.final:
                     variants_ = (
-                        dict_of_lists_to_list_of_dicts(variants)
+                        _VariantMatrix(variants)
                         if variants
-                        else get_package_variants(metadata)
+                        else _get_variant_matrix(metadata)
                     )
 
                     # This is where reparsing happens - we need to re-evaluate the meta.yaml for any
