@@ -16,6 +16,7 @@ from conda_build import api, exceptions
 from conda_build.metadata import MetaData
 from conda_build.utils import ensure_list, package_has_file
 from conda_build.variants import (
+    _VariantMatrix,
     combine_specs,
     dict_of_lists_to_list_of_dicts,
     filter_by_key_value,
@@ -310,6 +311,49 @@ def test_projection_keeps_zip_partners_and_full_input(testing_config):
     assert {r["unused"] for r in config.variants} == {"x", "y"}
     config.variants.pop()
     assert len(config.variants) == 1
+
+
+def test_projection_does_not_depend_on_earlier_reads(testing_config):
+    spec = {
+        "python": ["3.11", "3.12"],
+        "abi": ["a", "b"],
+        "unused_1": ["x", "y"],
+        "unused_2": ["1", "2", "3"],
+        "zip_keys": [["python", "abi"]],
+    }
+    testing_config.variants = _VariantMatrix(spec)
+    testing_config.input_variants = _VariantMatrix(spec)
+    for name in ("variants", "input_variants"):
+        project = getattr(testing_config, f"{name}_for")
+        for keys in ({"python"}, {"abi", "unused_1"}, set()):
+            before = project(keys)
+            # reading the full list must not change what is returned afterwards
+            assert len(getattr(testing_config, name)) == 12
+            assert project(keys) == before
+        assert [(r["python"], r["abi"]) for r in project({"python"})] == [
+            ("3.11", "a"),
+            ("3.12", "b"),
+        ]
+
+    # changes to the full list are still respected
+    testing_config.variants[:] = [
+        row for row in testing_config.variants if row["python"] == "3.12"
+    ]
+    assert [r["python"] for r in testing_config.variants_for({"python"})] == ["3.12"]
+    testing_config.variants.clear()
+    assert testing_config.variants_for({"python"}) == []
+
+
+def test_projection_of_explicit_rows(testing_config):
+    rows = [
+        {"python": "3.11", "numpy": "1.26", "unused": "x"},
+        {"python": "3.11", "numpy": "1.26", "unused": "y"},
+        {"python": "3.12", "numpy": "2", "unused": "x"},
+    ]
+    testing_config.variants = rows
+    # only rows that were supplied are returned, without inventing pairs
+    assert testing_config.variants_for({"python", "numpy"}) == [rows[0], rows[2]]
+    assert testing_config.variants_for({"python", "unused"}) == rows
 
 
 def test_explicit_rows_stay_paired(testing_metadata):

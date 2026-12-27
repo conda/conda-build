@@ -890,16 +890,18 @@ class Config:
             rm_rf(folder)
 
     def variants_for(self, keys):
-        """Vary the requested axes and their zip partners, retaining full rows.
+        """Return one full row per combination of the requested keys.
 
-        Independent axes stay at their first value. Explicit row lists have
-        no known factorization and are returned unchanged.
+        Keys zipped with a requested key vary along with it; all others keep
+        the value from the first row with that combination. The result is the
+        same whether or not ``variants`` has been read before, but only avoids
+        building the full matrix if it has not.
         """
-        return self._variants.expand(keys)
+        return self._variants.reduce(keys)
 
     def input_variants_for(self, keys):
         """Like variants_for, before restricting to the current output."""
-        return self._input_variants.expand(keys)
+        return self._input_variants.reduce(keys)
 
     @property
     def variants(self):

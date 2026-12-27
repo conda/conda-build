@@ -679,6 +679,13 @@ class _VariantMatrix:
         return self._axes[_EXPLICIT]
 
     def reduce(self, keys):
+        """Return the first row for each combination of keys and their zip partners.
+
+        Rows are deduplicated even if the axes are known, so that the result does
+        not depend on whether the matrix has been materialized.
+        """
+        if not self:
+            return []
         keys = set(keys)
         for group in _get_zip_keys(self.first()):
             if not keys.isdisjoint(group):
