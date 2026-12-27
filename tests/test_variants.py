@@ -272,6 +272,15 @@ def test_git_variables_with_variants(testing_config):
     assert metadata.build_number() == 0
 
 
+def test_explicit_rows_stay_paired(testing_metadata):
+    rows = [
+        {"python": "3.11", "numpy": "1.26"},
+        {"python": "3.12", "numpy": "2"},
+    ]
+    testing_metadata.config.variants = rows
+    assert testing_metadata.get_reduced_variant_set({"python", "numpy"}) == rows
+
+
 def test_variant_input_with_zip_keys_keeps_zip_keys_list():
     spec = {
         "scipy": ["0.17", "0.19"],
