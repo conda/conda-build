@@ -11,7 +11,7 @@ import os.path
 import re
 import sys
 from collections import OrderedDict
-from copy import copy
+from copy import copy, deepcopy
 from functools import cache
 from itertools import chain, product, repeat
 from operator import itemgetter, ne
@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 import yaml
 from conda.base.context import context
+from frozendict import deepfreeze
 
 from .utils import ensure_list, get_logger, islist, on_win, trim_empty_keys
 from .version import _parse as parse_version
@@ -581,6 +582,10 @@ def explode_variants(spec):
     :return: Exploded specification
     :rtype: `list` of `dict`
     """
+    return _VariantMatrix(spec).expand()
+
+
+def _variant_axes(spec):
     zip_keys = _get_zip_keys(spec)
 
     # key/values from spec that do not explode
@@ -594,21 +599,114 @@ def explode_variants(spec):
         for k in explode_keys.difference(*zip_keys)
     }
     explode.update(
-        {zg: list(zip(*(ensure_list(spec[k]) for k in zg))) for zg in zip_keys}
+        {tuple(zg): list(zip(*(ensure_list(spec[k]) for k in zg))) for zg in zip_keys}
     )
-    trim_empty_keys(explode)
+    return passthru, {
+        axis: [dict(zip(axis, values)) for values in rows]
+        for axis, rows in explode.items()
+        if rows
+    }
 
-    # Cartesian Product of dict of lists
-    # http://stackoverflow.com/a/5228294/1170370
-    # dict.keys() and dict.values() orders are the same even prior to Python 3.6
-    variants = []
-    for values in product(*explode.values()):
-        variant = {k: copy(v) for k, v in passthru.items()}
-        variant.update(
-            {k: v for zg, zv in zip(explode, values) for k, v in zip(zg, zv)}
-        )
-        variants.append(variant)
-    return variants
+
+# An explicit row list cannot be split into independent columns.
+_EXPLICIT = ()
+
+
+class _VariantMatrix:
+    """Independent axes of a Cartesian product. A zip group is one axis."""
+
+    def __init__(self, spec):
+        self._fixed, self._axes = _variant_axes(spec)
+        self._axis_for = {key: axis for axis in self._axes for key in axis}
+
+    @classmethod
+    def wrap(cls, rows):
+        if isinstance(rows, cls):
+            return rows
+        matrix = cls({})
+        matrix._axes[_EXPLICIT] = rows if isinstance(rows, list) else list(rows)
+        return matrix
+
+    def __bool__(self):
+        return _EXPLICIT not in self._axes or bool(self._axes[_EXPLICIT])
+
+    def restrict(self, key, values, source):
+        axis = self._axis_for.get(key, _EXPLICIT)
+        rows = self._axes.get(axis)
+        if rows and len(rows) > 1:
+            # A filter with no matches indicates an override, not a subset.
+            self._axes[axis] = filter_by_key_value(rows, key, values, source) or rows
+
+    def select(self, variant, keys, pins):
+        selected = copy(self)
+        selected._axes = self._axes.copy()
+        for key in keys:
+            selected.restrict(key, [variant[key]], "distribute_variants_reduction")
+        if _EXPLICIT in selected._axes:
+            selected._axes[_EXPLICIT] = deepcopy(selected._axes[_EXPLICIT])
+            for row in selected._axes[_EXPLICIT]:
+                row["pin_run_as_build"] = pins
+        else:
+            selected._fixed = {**self._fixed, "pin_run_as_build": pins}
+        return selected
+
+    def _row(self, values):
+        variant = {k: copy(v) for k, v in self._fixed.items()}
+        for row in values:
+            variant.update(row)
+        return variant
+
+    def expand(self, keys=None):
+        if _EXPLICIT in self._axes:
+            return self._axes[_EXPLICIT]
+        axes = self._axes.values()
+        if keys is not None:
+            # Keep the row schema intact, including all zip_keys. Vary a whole
+            # zip group whenever the caller requests any of its columns.
+            keys = set(keys)
+            axes = (
+                rows[:1] if keys.isdisjoint(axis) else rows
+                for axis, rows in self._axes.items()
+            )
+        return [self._row(values) for values in product(*axes)]
+
+    def materialize(self):
+        # Once exposed, the mutable list is authoritative, including new rows.
+        if _EXPLICIT not in self._axes:
+            self._axes = {_EXPLICIT: self.expand()}
+            self._axis_for = {}
+            self._fixed = {}
+        return self._axes[_EXPLICIT]
+
+    def reduce(self, keys):
+        keys = set(keys)
+        for group in _get_zip_keys(self.first()):
+            if not keys.isdisjoint(group):
+                keys.update(group)
+        unique = {}
+        for row in self.expand(keys):
+            key = deepfreeze({k: row[k] for k in keys if k in row})
+            unique.setdefault(key, row)
+        return list(unique.values())
+
+    def first(self):
+        return self._row(rows[0] for rows in self._axes.values())
+
+    def keys(self):
+        if _EXPLICIT in self._axes:
+            return dict.fromkeys(chain.from_iterable(self._axes[_EXPLICIT]))
+        return chain(self._fixed, self._axis_for)
+
+    def column(self, key):
+        # Squishing and loop detection only need the values on this axis.
+        # Zipped columns share row order, including repeated values.
+        if key in self._fixed:
+            return [self._fixed[key]]
+        rows = self._axes[self._axis_for.get(key, _EXPLICIT)]
+        try:
+            return list(map(itemgetter(key), rows))
+        except KeyError:
+            return [row[key] for row in rows if key in row]
 
 
 # temporary backport for other places in cond_build
@@ -679,38 +777,23 @@ def list_of_dicts_to_dict_of_lists(list_of_dicts):
     squished = OrderedDict()
     all_zip_keys = set()
     groups = None
-    zip_key_groups = (
-        list_of_dicts[0]["zip_keys"]
-        if "zip_keys" in list_of_dicts[0] and list_of_dicts[0]["zip_keys"]
-        else []
-    )
+    matrix = _VariantMatrix.wrap(list_of_dicts)
+    first = matrix.first()
+    zip_key_groups = first.get("zip_keys") or []
     if zip_key_groups:
-        if isinstance(list_of_dicts[0]["zip_keys"][0], list) or isinstance(
-            list_of_dicts[0]["zip_keys"][0], tuple
-        ):
-            groups = list_of_dicts[0]["zip_keys"]
+        if isinstance(zip_key_groups[0], (list, tuple)):
+            groups = zip_key_groups
         else:
-            groups = [list_of_dicts[0]["zip_keys"]]
+            groups = [zip_key_groups]
         for group in groups:
             for item in group:
                 all_zip_keys.add(item)
     # Each key is squished on its own, a column at a time.  Exploded variants
     # usually all hold the same keys, and nearly every value is a plain scalar,
     # so most columns reduce to a single set() or list() over the column.
-    first_keys = list_of_dicts[0].keys()
-    same_keys = all(variant.keys() == first_keys for variant in list_of_dicts)
-    if same_keys:
-        keys = list(first_keys)
-    else:
-        keys = list(dict.fromkeys(chain.from_iterable(list_of_dicts)))
-    for k in keys:
-        if k == "zip_keys":
-            continue
-        if same_keys:
-            column = list(map(itemgetter(k), list_of_dicts))
-        else:
-            column = [variant[k] for variant in list_of_dicts if k in variant]
-        squished[k] = _squish_column(column, k in all_zip_keys)
+    for k in matrix.keys():
+        if k != "zip_keys":
+            squished[k] = _squish_column(matrix.column(k), k in all_zip_keys)
     # reduce the combinatoric space of the zipped keys, too:
     if groups:
         for group in groups:
@@ -754,46 +837,45 @@ def get_package_combined_spec(recipedir_or_metadata, config=None, variants=None)
 
 
 def filter_combined_spec_to_used_keys(combined_spec, specs):
+    return _filter_matrix(combined_spec, specs).expand()
+
+
+def _filter_matrix(combined_spec, specs):
     extend_keys = _get_extend_keys(combined_spec)
-
-    # delete the default specs, so that they don't unnecessarily limit the matrix
-    specs = specs.copy()
-    del specs["internal_defaults"]
-
-    # TODO: act here?
-    combined_spec = explode_variants(combined_spec)
+    matrix = _VariantMatrix(combined_spec)
     # seen_keys makes sure that a setting from a lower-priority spec doesn't clobber
     # the same setting that has been redefined in a higher-priority spec.
     seen_keys = set()
     # The specs are checked from high to low priority order.
     for source, source_specs in reversed(specs.items()):
+        if source == "internal_defaults":
+            continue
         for k, vs in source_specs.items():
             if k not in extend_keys and k not in seen_keys:
-                # when filtering ends up killing off all variants, we just ignore that.  Generally,
-                #    this arises when a later variant config overrides, rather than selects a
-                #    subspace of earlier configs
-                combined_spec = (
-                    filter_by_key_value(combined_spec, k, vs, source_name=source)
-                    or combined_spec
-                )
+                matrix.restrict(k, vs, source)
                 seen_keys.add(k)
-    return combined_spec
+    return matrix
 
 
-def get_package_variants(recipedir_or_metadata, config=None, variants=None):
+def _get_variant_matrix(recipedir_or_metadata, config=None, variants=None):
     combined_spec, specs = get_package_combined_spec(
         recipedir_or_metadata, config=config, variants=variants
     )
-    return filter_combined_spec_to_used_keys(combined_spec, specs=specs)
+    return _filter_matrix(combined_spec, specs)
+
+
+def get_package_variants(recipedir_or_metadata, config=None, variants=None):
+    return _get_variant_matrix(recipedir_or_metadata, config, variants).expand()
 
 
 def get_vars(
-    variants: Iterable[dict[str, Any]],
+    variants: Iterable[dict[str, Any]] | _VariantMatrix,
     subset: set[str] | None = None,
 ) -> set[str]:
     """For purposes of naming/identifying, provide a way of identifying which variables contribute
     to the matrix dimensionality"""
-    first, *others = variants
+    matrix = _VariantMatrix.wrap(variants)
+    first = matrix.first()
     special_keys = {
         "pin_run_as_build",
         "zip_keys",
@@ -804,12 +886,10 @@ def get_vars(
     if subset is not None:
         to_consider.intersection_update(subset)
     to_consider.difference_update(special_keys)
-    # map() keeps the comparison of every variant in C; each var is
-    # compared across every variant, which is most of the cost on a large matrix
     return {
         var
         for var in to_consider
-        if any(map(ne, repeat(first[var]), map(itemgetter(var), others)))
+        if any(map(ne, repeat(first[var]), matrix.column(var)))
     }
 
 

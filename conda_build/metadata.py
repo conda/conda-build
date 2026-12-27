@@ -44,12 +44,11 @@ from .utils import (
     on_win,
 )
 from .variants import (
-    _get_zip_keys,
+    _get_variant_matrix,
     find_used_variables_in_batch_script,
     find_used_variables_in_shell_script,
     find_used_variables_in_text,
     get_default_variant,
-    get_package_variants,
     get_vars,
     list_of_dicts_to_dict_of_lists,
 )
@@ -1262,8 +1261,9 @@ class MetaData:
             old_config = self.config
 
             self.config = get_or_merge_config(config, variant=variant)
-            self.config.variants = get_package_variants(self)
-            self.config.variant = self.config.variants[0]
+            matrix = _get_variant_matrix(self)
+            self.config.variants = matrix
+            self.config.variant = matrix.first()
             self.parse_again(permit_undefined_jinja=True, allow_no_other_outputs=True)
         finally:
             self.config = old_config
@@ -2638,6 +2638,9 @@ class MetaData:
             if "about" in output:
                 output_metadata.meta["about"] = output["about"]
             self.append_parent_metadata(output_metadata)
+        # During finalization the parent's outputs may belong to a different
+        # variant. Use the script from the output rendered for this one.
+        output_metadata._output_script = output.get("script")
         return output_metadata
 
     def append_parent_metadata(self, out_metadata):
@@ -2650,15 +2653,7 @@ class MetaData:
         out_metadata.meta["extra"] = extra
 
     def get_reduced_variant_set(self, used_variables):
-        keys = set(used_variables)
-        for group in _get_zip_keys(self.config.variants[0]):
-            if not keys.isdisjoint(group):
-                keys.update(group)
-        unique = {}
-        for row in self.config.variants:
-            key = deepfreeze({k: row[k] for k in keys if k in row})
-            unique.setdefault(key, row)
-        return list(unique.values())
+        return self.config._variants.reduce(used_variables)
 
     def get_output_metadata_set(
         self,
@@ -2676,15 +2671,9 @@ class MetaData:
             all_output_metadata = OrderedDict()
 
             used_variables = self.get_used_loop_vars(force_global=True)
-            top_loop = (
-                self.get_reduced_variant_set(used_variables) or self.config.variants[:1]
-            )
+            top_loop = self.get_reduced_variant_set(used_variables)
 
-            for variant in (
-                top_loop
-                if (hasattr(self.config, "variants") and self.config.variants)
-                else [self.config.variant]
-            ):
+            for variant in top_loop or self.config.variants[:1]:
                 ref_metadata = self.copy()
                 ref_metadata.config.variant = variant
                 if ref_metadata.needs_source_for_render and self.variant_in_source:
@@ -2802,7 +2791,8 @@ class MetaData:
 
     def get_loop_vars(self, subset=None):
         return get_vars(
-            getattr(self.config, "input_variants", self.config.variants), subset=subset
+            getattr(self.config, "_input_variants", self.config._variants),
+            subset=subset,
         )
 
     def get_used_loop_vars(self, force_top_level=False, force_global=False):
@@ -3028,12 +3018,14 @@ class MetaData:
         return used_vars
 
     def _get_used_vars_output_script(self):
-        this_output = (
-            self.get_rendered_output(self.name(), permit_undefined_jinja=True) or {}
-        )
+        if hasattr(self, "_output_script"):
+            script = self._output_script
+        else:
+            output = self.get_rendered_output(self.name(), permit_undefined_jinja=True)
+            script = (output or {}).get("script")
         used_vars = set()
-        if "script" in this_output:
-            script = os.path.join(self.path, this_output["script"])
+        if script:
+            script = os.path.join(self.path, script)
             if os.path.splitext(script)[1] == ".sh":
                 used_vars.update(
                     find_used_variables_in_shell_script(self.config.variant, script)
@@ -3051,7 +3043,7 @@ class MetaData:
         return used_vars
 
     def get_variants_as_dict_of_lists(self):
-        return list_of_dicts_to_dict_of_lists(self.config.variants)
+        return list_of_dicts_to_dict_of_lists(self.config._variants)
 
     def clean(self):
         """This ensures that clean is called with the correct build id"""
