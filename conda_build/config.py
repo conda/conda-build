@@ -911,6 +911,10 @@ class Config:
     def variants(self, value):
         self._variants = _VariantMatrix.wrap(value) if value is not None else None
 
+    @variants.deleter
+    def variants(self):
+        del self._variants
+
     @property
     def input_variants(self):
         return self._input_variants.materialize()
@@ -918,6 +922,10 @@ class Config:
     @input_variants.setter
     def input_variants(self, value):
         self._input_variants = _VariantMatrix.wrap(value)
+
+    @input_variants.deleter
+    def input_variants(self):
+        del self._input_variants
 
     def copy(self) -> Config:
         new = copy.copy(self)
