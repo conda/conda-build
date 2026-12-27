@@ -440,6 +440,22 @@ def test_variant_name_with_dot():
     assert requirements["host"] == ["lib.test 2.0.*", "libxtest"]
 
 
+@pytest.mark.parametrize(
+    "variant, requirement, expected",
+    [
+        ({"foo-bar": "1.2"}, "foo-bar", "foo-bar 1.2.*"),
+        ({"foo_bar": "1.2"}, "foo-bar", "foo-bar 1.2.*"),
+        ({"foo_bar": "1.2"}, "foo_bar", "foo_bar 1.2.*"),
+        # a dash in the key only ever matched a dash in the requirement
+        ({"foo-bar": "1.2"}, "foo_bar", "foo_bar"),
+    ],
+)
+def test_insert_variant_versions_dash_and_underscore(variant, requirement, expected):
+    requirements = {"host": [requirement]}
+    utils.insert_variant_versions(requirements, variant, "host")
+    assert requirements["host"] == [expected]
+
+
 def test_subprocess_stats_call(testing_workdir):
     stats = {}
     utils.check_call_env(["hostname"], stats=stats, cwd=testing_workdir)

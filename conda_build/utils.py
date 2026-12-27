@@ -2094,7 +2094,7 @@ def insert_variant_versions(requirements_dict, variant, env):
         # Only bare names match a variant key. Keep the package spelling in the
         # requirement, e.g. r-base uses the r_base pin.
         name = req.rstrip()
-        key = name.replace("-", "_")
+        key = name if name in variant else name.replace("-", "_")
         if key not in variant or (build_deps is not None and name not in build_deps):
             continue
         value = variant[key]
