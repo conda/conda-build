@@ -7,12 +7,14 @@ import sys
 import time
 from contextlib import closing
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import rattler_build
 import yaml
 from conda.base.context import context
-from conda.models.channel import all_channel_urls
+from conda.models.channel import Channel, all_channel_urls
 from rattler_build import (
     Package,
     RattlerBuildError,
@@ -130,6 +132,7 @@ def check_arguments_rattler(
             "override_channels",
             "build_only",
             "post",
+            "exclude_newer",
             "root-dir",
             "croot",
         },
@@ -139,6 +142,7 @@ def check_arguments_rattler(
             "exclusive_config_files",
             "channel",
             "override_channels",
+            "exclude_newer",
         },
         "debug": {
             "recipe",
@@ -148,6 +152,7 @@ def check_arguments_rattler(
             "channel",
             "override_channels",
             "activate_string_only",
+            "exclude_newer",
         },
     }
 
@@ -168,6 +173,43 @@ def check_arguments_rattler(
         raise ValueError(
             f"Invalid condarc settings for conda-{command}: {', '.join(sorted(unsupported_condarc_keys))}"
         )
+
+
+def exclude_newer_arguments(config: Config, channels: list[str]) -> dict:
+    """Translate conda's resolved cutoffs into rattler-build's Python arguments."""
+    policy = config.exclude_newer_policy
+    if policy is None or not policy.active:
+        return {}
+
+    if not hasattr(rattler_build, "ExcludeNewer"):
+        raise CondaBuildUserError(
+            "The installed py-rattler-build does not support exclude-newer "
+            "policies for v1 recipes. Install a version with build, test, "
+            "and debug policy support."
+        )
+
+    def as_datetime(cutoff):
+        return datetime.fromtimestamp(cutoff, UTC) if cutoff is not None else None
+
+    channel_cutoffs = {}
+    for channel in channels:
+        resolved = Channel(channel)
+        for override in policy.channel_cutoffs:
+            if override.matches({"channel": resolved}):
+                url = resolved.urls(with_credentials=True, subdirs=[""])[0]
+                channel_cutoffs[url.rstrip("/") + "/"] = as_datetime(override.cutoff)
+
+    return {
+        "exclude_newer": rattler_build.ExcludeNewer(
+            as_datetime(policy.global_cutoff),
+            packages={
+                name: as_datetime(cutoff)
+                for name, cutoff in (policy.package_cutoffs or {}).items()
+            },
+            channels=channel_cutoffs,
+            include_unknown_timestamp=True,
+        )
+    }
 
 
 def process_recipe(
@@ -195,6 +237,7 @@ def process_recipe(
         - If testing is enabled, run tests on the built package with `Package.run_tests()`
     """
     result = RecipeResult(recipe_path=recipe_path)
+    cutoff_arguments = exclude_newer_arguments(config, channels)
 
     try:
         recipe = Stage0Recipe.from_file(Path(recipe_path))
@@ -263,6 +306,7 @@ def process_recipe(
                 output_dir=os.path.join(output_dir, f"debug_{int(time.time() * 1000)}"),
                 channels=channels,
                 progress_callback=CondaProgressCallback(show_logs=True),
+                **cutoff_arguments,
             )
         except RattlerBuildError as e:
             result.error = (
@@ -298,6 +342,7 @@ def process_recipe(
                 no_build_id=no_build_id,
                 package_format=package_format,
                 no_include_recipe=no_include_recipe,
+                **cutoff_arguments,
             )
         except RattlerBuildError as e:
             result.outputs.append(
@@ -332,6 +377,7 @@ def process_recipe(
 
                     test_results = run_v1_tests(
                         pkg,
+                        config=config,
                         channels=test_channels,
                         show_logs=show_logs,
                     )
@@ -396,7 +442,9 @@ def is_v1_package(package_path: str | os.PathLike) -> bool:
         )
 
 
-def run_v1_tests(package: Package, *, channels: list[str], show_logs: bool) -> list:
+def run_v1_tests(
+    package: Package, *, config: Config, channels: list[str], show_logs: bool
+) -> list:
     """Run v1 package tests, including ``downstream`` tests."""
     return package.run_tests(
         channel=channels,
@@ -404,6 +452,7 @@ def run_v1_tests(package: Package, *, channels: list[str], show_logs: bool) -> l
             "strict" if str(context.channel_priority) == "strict" else "disabled"
         ),
         progress_callback=CondaProgressCallback(show_logs=show_logs),
+        **exclude_newer_arguments(config, channels),
     )
 
 
@@ -433,6 +482,7 @@ def test_v1_package(package_path: str | os.PathLike, config: Config) -> bool:
     try:
         results = run_v1_tests(
             package,
+            config=config,
             channels=list(all_channel_urls(channels, subdirs=("",))),
             show_logs=config.verbose,
         )
@@ -476,15 +526,27 @@ def run_rattler(
     else:
         source_channels = context.channels
 
+    policy = config.exclude_newer_policy
     for channel in source_channels:
         # handle multichannels ('defaults', 'local' and user defined multichannels)
         # TODO: fix multichannel priority
         if channel in context.custom_multichannels:
             channels.extend(
-                str(subchannel) for subchannel in context.custom_multichannels[channel]
+                subchannel.urls(with_credentials=True, subdirs=[""])[0]
+                if policy is not None and policy.active
+                else str(subchannel)
+                for subchannel in context.custom_multichannels[channel]
             )
         else:
             channels.append(channel)
+
+    if policy is not None and policy.active:
+        # Resolve conda's channel aliases before matching overrides or passing
+        # channels to rattler-build, which has its own channel configuration.
+        channels = [
+            Channel(channel).urls(with_credentials=True, subdirs=[""])[0]
+            for channel in channels
+        ]
 
     if context.channel_priority == "strict":
         channel_priority = "strict"
