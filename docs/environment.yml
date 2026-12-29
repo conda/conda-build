@@ -17,6 +17,7 @@ dependencies:
   - packaging
   - pkginfo
   - psutil
+  - py-rattler-build
   - pyyaml==6.0.4
   - tqdm
   # Documentation dependencies (mirrors docs/requirements.txt).
