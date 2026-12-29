@@ -44,7 +44,7 @@ from .utils import (
     on_win,
 )
 from .variants import (
-    dict_of_lists_to_list_of_dicts,
+    _get_zip_keys,
     find_used_variables_in_batch_script,
     find_used_variables_in_shell_script,
     find_used_variables_in_text,
@@ -2650,41 +2650,15 @@ class MetaData:
         out_metadata.meta["extra"] = extra
 
     def get_reduced_variant_set(self, used_variables):
-        # reduce variable space to limit work we need to do
-        full_collapsed_variants = list_of_dicts_to_dict_of_lists(self.config.variants)
-        reduced_collapsed_variants = full_collapsed_variants.copy()
-        reduce_keys = set(self.config.variants[0].keys()) - set(used_variables)
-
-        zip_key_groups = self.config.variant.get("zip_keys", [])
-        zip_key_groups = (
-            [zip_key_groups]
-            if zip_key_groups and isinstance(zip_key_groups[0], str)
-            else zip_key_groups
-        )
-        used_zip_key_groups = [
-            group for group in zip_key_groups if any(set(group) & set(used_variables))
-        ]
-
-        extend_keys = full_collapsed_variants.get("extend_keys", [])
-        reduce_keys = [
-            key
-            for key in reduce_keys
-            if not any(key in group for group in used_zip_key_groups)
-            and key not in extend_keys
-        ]
-        for key in reduce_keys:
-            values = full_collapsed_variants.get(key)
-            if (
-                values is not None
-                and len(values)
-                and not hasattr(values, "keys")
-                and key != "zip_keys"
-            ):
-                # save only one element from this key
-                reduced_collapsed_variants[key] = utils.ensure_list(next(iter(values)))
-
-        out = dict_of_lists_to_list_of_dicts(reduced_collapsed_variants)
-        return out
+        keys = set(used_variables)
+        for group in _get_zip_keys(self.config.variants[0]):
+            if not keys.isdisjoint(group):
+                keys.update(group)
+        unique = {}
+        for row in self.config.variants:
+            key = deepfreeze({k: row[k] for k in keys if k in row})
+            unique.setdefault(key, row)
+        return list(unique.values())
 
     def get_output_metadata_set(
         self,
