@@ -13,7 +13,7 @@ dependencies:
   - frozendict>=2.4.2
   - jinja2
   - jsonschema>=4.19
-  - libarchive-c
+  - python-libarchive-c
   - packaging
   - pkginfo
   - psutil
