@@ -41,7 +41,7 @@ install on Mac OS X):
 """
 
 
-def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+def get_parser() -> ArgumentParser:
     from conda.cli.conda_argparse import ArgumentParser
 
     parser = ArgumentParser(
@@ -123,6 +123,11 @@ all.""",
         "-q", "--quiet", action="store_true", help="Don't print as much output."
     )
 
+    return parser
+
+
+def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+    parser = get_parser()
     return parser, parser.parse_args(args)
 
 

@@ -22,7 +22,7 @@ thisdir = os.path.dirname(os.path.abspath(__file__))
 logging.basicConfig(level=logging.INFO)
 
 
-def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+def get_parser() -> ArgumentParser:
     from conda.cli.conda_argparse import ArgumentParser
 
     parser = ArgumentParser(
@@ -49,6 +49,11 @@ options available.
         module = import_module("conda_build.skeletons." + skeleton)
         module.add_parser(repos)
 
+    return parser
+
+
+def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+    parser = get_parser()
     return parser, parser.parse_args(args)
 
 
