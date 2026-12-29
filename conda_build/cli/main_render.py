@@ -177,7 +177,7 @@ source to try fill in related template variables.",
     return p
 
 
-def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+def get_parser() -> ArgumentParser:
     parser = get_render_parser()
     parser.add_argument(
         "-f",
@@ -198,6 +198,11 @@ def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
         help="Enable verbose output from download tools and progress updates",
     )
 
+    return parser
+
+
+def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+    parser = get_parser()
     return parser, parser.parse_args(args)
 
 

@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 logging.basicConfig(level=logging.INFO)
 
 
-def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+def get_parser() -> ArgumentParser:
     from conda.cli.conda_argparse import ArgumentParser
 
     parser = ArgumentParser(
@@ -117,6 +117,11 @@ command line with the conda metapackage command.
 
     add_parser_channels(parser)
 
+    return parser
+
+
+def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+    parser = get_parser()
     return parser, parser.parse_args(args)
 
 

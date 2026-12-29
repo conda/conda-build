@@ -52,6 +52,7 @@ extensions = [
     "sphinx.ext.coverage",
     "sphinx_sitemap",
     "sphinx_design",
+    "sphinxarg.ext",
 ]
 
 myst_heading_anchors = 3

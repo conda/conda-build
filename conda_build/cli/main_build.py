@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from ..config import Config
 
 
-def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+def get_parser() -> ArgumentParser:
     parser = get_render_parser()
     parser.prog = "conda build"
     parser.description = dals(
@@ -515,9 +515,13 @@ def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
     )
     add_parser_channels(parser)
 
+    return parser
+
+
+def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+    parser = get_parser()
     parsed = parser.parse_args(args)
     check_recipe(parsed.recipe)
-
     return parser, parsed
 
 

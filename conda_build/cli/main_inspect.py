@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 logging.basicConfig(level=logging.INFO)
 
 
-def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+def get_parser() -> ArgumentParser:
     from conda.cli.conda_argparse import ArgumentParser
 
     parser = ArgumentParser(
@@ -192,6 +192,11 @@ Tools for investigating conda channels.
         help="Conda packages to inspect.",
     )
 
+    return parser
+
+
+def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+    parser = get_parser()
     return parser, parser.parse_args(args)
 
 

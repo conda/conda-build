@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 logging.basicConfig(level=logging.INFO)
 
 
-def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+def get_parser() -> ArgumentParser:
     from conda.cli.conda_argparse import ArgumentParser
 
     parser = ArgumentParser(
@@ -94,6 +94,11 @@ This works by creating a conda.pth file in site-packages.""",
     add_parser_prefix(parser)
     parser.set_defaults(func=execute)
 
+    return parser
+
+
+def parse_args(args: Sequence[str] | None) -> tuple[ArgumentParser, Namespace]:
+    parser = get_parser()
     return parser, parser.parse_args(args)
 
 
