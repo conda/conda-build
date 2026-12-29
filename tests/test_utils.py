@@ -434,6 +434,12 @@ def test_insert_variant_versions(testing_metadata):
     assert len(testing_metadata.meta["requirements"]["build"]) == 2
 
 
+def test_variant_name_with_dot():
+    requirements = {"host": ["lib.test", "libxtest"]}
+    utils.insert_variant_versions(requirements, {"lib.test": "2.0"}, "host")
+    assert requirements["host"] == ["lib.test 2.0.*", "libxtest"]
+
+
 def test_subprocess_stats_call(testing_workdir):
     stats = {}
     utils.check_call_env(["hostname"], stats=stats, cwd=testing_workdir)
