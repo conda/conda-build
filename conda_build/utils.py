@@ -2086,7 +2086,7 @@ def insert_variant_versions(requirements_dict, variant, env):
     reqs = ensure_list(requirements_dict.get(env))
     for key, val in variant.items():
         pattern = re.escape(key).replace("_", "[-_]")
-        regex = re.compile(rf"^({pattern})\s*$")
+        regex = re.compile(rf"^({pattern})(?:\s*$)")
         matches = [regex.match(pkg) for pkg in reqs]
         if any(matches):
             for i, x in enumerate(matches):
