@@ -15,7 +15,6 @@ from .. import __version__, api
 from .._rattler_build.compat import check_arguments_rattler, run_rattler
 from ..config import get_channel_urls, get_or_merge_config
 from ..utils import LoggingContext, is_v1_recipe
-from ..variants import get_package_variants, set_language_env_vars
 
 try:
     from conda.cli.helpers import add_parser_channels
@@ -206,12 +205,6 @@ def execute(args: Sequence[str] | None = None) -> int:
     context.__init__(argparse_args=parsed)
 
     config = get_or_merge_config(None, **parsed.__dict__)
-
-    variants = get_package_variants(parsed.recipe, config, variants=parsed.variants)
-    from ..build import get_all_replacements
-
-    get_all_replacements(variants)
-    set_language_env_vars(variants)
 
     config.channel_urls = get_channel_urls(parsed.__dict__)
 

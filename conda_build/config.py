@@ -30,7 +30,7 @@ from .utils import (
     on_win,
     rm_rf,
 )
-from .variants import get_default_variant
+from .variants import _VariantMatrix, get_default_variant
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -889,11 +889,49 @@ class Config:
         for folder in self.bldpkgs_dirs:
             rm_rf(folder)
 
+    def variants_for(self, keys):
+        """Return one full row per combination of the requested keys.
+
+        Keys zipped with a requested key vary along with it; all others keep
+        the value from the first row with that combination. The result is the
+        same whether or not ``variants`` has been read before, but only avoids
+        building the full matrix if it has not.
+        """
+        return self._variants.reduce(keys)
+
+    def input_variants_for(self, keys):
+        """Like variants_for, before restricting to the current output."""
+        return self._input_variants.reduce(keys)
+
+    @property
+    def variants(self):
+        return self._variants.materialize() if self._variants is not None else None
+
+    @variants.setter
+    def variants(self, value):
+        self._variants = _VariantMatrix.wrap(value) if value is not None else None
+
+    @variants.deleter
+    def variants(self):
+        del self._variants
+
+    @property
+    def input_variants(self):
+        return self._input_variants.materialize()
+
+    @input_variants.setter
+    def input_variants(self, value):
+        self._input_variants = _VariantMatrix.wrap(value)
+
+    @input_variants.deleter
+    def input_variants(self):
+        del self._input_variants
+
     def copy(self) -> Config:
         new = copy.copy(self)
         new.variant = self._copy_variants(self.variant)
-        if hasattr(self, "variants"):
-            new.variants = self.copy_variants()
+        if hasattr(self, "_variants"):
+            new._variants = self._copy_variants(self._variants)
         return new
 
     def _copy_variants(self, variant_or_list: T) -> T:

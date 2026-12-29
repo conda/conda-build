@@ -13,8 +13,10 @@ import yaml
 from conda.common.compat import on_mac
 
 from conda_build import api, exceptions
+from conda_build.metadata import MetaData
 from conda_build.utils import ensure_list, package_has_file
 from conda_build.variants import (
+    _VariantMatrix,
     combine_specs,
     dict_of_lists_to_list_of_dicts,
     filter_by_key_value,
@@ -104,6 +106,21 @@ def test_python_variants(testing_workdir, testing_config, as_yaml):
     }
     python_reqs_set = set(python_reqs)
     assert python_reqs_set == expected
+
+
+def test_variant_versions_match_exactly(testing_config):
+    rendered = api.render(
+        os.path.join(variants_dir, "variant_recipe"),
+        config=testing_config,
+        variants={"python": ["3.1", "3.10"]},
+        finalize=False,
+        bypass_env_check=True,
+    )
+    assert len(rendered) == 2
+    for meta, _, _ in rendered:
+        assert [row["python"] for row in meta.config.variants] == [
+            meta.config.variant["python"]
+        ]
 
 
 def test_use_selectors_in_variants(testing_workdir, testing_config):
@@ -270,6 +287,82 @@ def test_git_variables_with_variants(testing_config):
     )[0][0]
     assert metadata.version() == "1.20.2"
     assert metadata.build_number() == 0
+
+
+def test_projection_keeps_zip_partners_and_full_input(testing_config):
+    variants = {
+        "python": ["3.11", "3.12"],
+        "abi": ["a", "b"],
+        "unused": ["x", "y"],
+        "zip_keys": [["python", "abi"]],
+    }
+    rendered = api.render(
+        os.path.join(variants_dir, "variant_recipe"),
+        config=testing_config,
+        variants=variants,
+        finalize=False,
+        bypass_env_check=True,
+    )
+    config = rendered[0][0].config
+    rows = config.input_variants_for({"python"})
+    assert [(r["python"], r["abi"]) for r in rows] == [("3.11", "a"), ("3.12", "b")]
+    assert len(config.variants_for({"python"})) == 1
+    assert len(config.input_variants) == 4
+    assert {r["unused"] for r in config.variants} == {"x", "y"}
+    config.variants.pop()
+    assert len(config.variants) == 1
+
+
+def test_projection_does_not_depend_on_earlier_reads(testing_config):
+    spec = {
+        "python": ["3.11", "3.12"],
+        "abi": ["a", "b"],
+        "unused_1": ["x", "y"],
+        "unused_2": ["1", "2", "3"],
+        "zip_keys": [["python", "abi"]],
+    }
+    testing_config.variants = _VariantMatrix(spec)
+    testing_config.input_variants = _VariantMatrix(spec)
+    for name in ("variants", "input_variants"):
+        project = getattr(testing_config, f"{name}_for")
+        for keys in ({"python"}, {"abi", "unused_1"}, set()):
+            before = project(keys)
+            # reading the full list must not change what is returned afterwards
+            assert len(getattr(testing_config, name)) == 12
+            assert project(keys) == before
+        assert [(r["python"], r["abi"]) for r in project({"python"})] == [
+            ("3.11", "a"),
+            ("3.12", "b"),
+        ]
+
+    # changes to the full list are still respected
+    testing_config.variants[:] = [
+        row for row in testing_config.variants if row["python"] == "3.12"
+    ]
+    assert [r["python"] for r in testing_config.variants_for({"python"})] == ["3.12"]
+    testing_config.variants.clear()
+    assert testing_config.variants_for({"python"}) == []
+
+
+def test_projection_of_explicit_rows(testing_config):
+    rows = [
+        {"python": "3.11", "numpy": "1.26", "unused": "x"},
+        {"python": "3.11", "numpy": "1.26", "unused": "y"},
+        {"python": "3.12", "numpy": "2", "unused": "x"},
+    ]
+    testing_config.variants = rows
+    # only rows that were supplied are returned, without inventing pairs
+    assert testing_config.variants_for({"python", "numpy"}) == [rows[0], rows[2]]
+    assert testing_config.variants_for({"python", "unused"}) == rows
+
+
+def test_explicit_rows_stay_paired(testing_metadata):
+    rows = [
+        {"python": "3.11", "numpy": "1.26"},
+        {"python": "3.12", "numpy": "2"},
+    ]
+    testing_metadata.config.variants = rows
+    assert testing_metadata.get_reduced_variant_set({"python", "numpy"}) == rows
 
 
 def test_variant_input_with_zip_keys_keeps_zip_keys_list():
@@ -547,6 +640,22 @@ def test_build_run_exports_act_on_host(caplog):
         arch="64",
     )
     assert "failed to get package records, retrying" not in caplog.text
+
+
+def test_output_script_uses_selected_variant(tmp_path):
+    (tmp_path / "meta.yaml").write_text(
+        "package:\n  name: parent\n  version: 1\n"
+        'outputs:\n  - name: child\n    script: "{{ flavor }}.sh"\n'
+    )
+    for flavor in ("red", "blue"):
+        (tmp_path / f"{flavor}.sh").write_text(f"echo ${flavor}_flag\n")
+    variant = {"flavor": "red", "red_flag": "1", "blue_flag": "2"}
+    parent = MetaData(tmp_path, variant=variant)
+
+    # Finalization can select a different variant from the parent's first pass.
+    parent.config.variant["flavor"] = "blue"
+    child = parent.get_output_metadata(parent.get_rendered_output("child"))
+    assert child.get_used_vars() & {"red_flag", "blue_flag"} == {"blue_flag"}
 
 
 def test_detect_variables_in_build_and_output_scripts():
