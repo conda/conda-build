@@ -437,6 +437,12 @@ jobs:
         env:
           PYTEST_EXPRESSION: ${{ matrix.pytest-expression }}
         run: |
+          # The old m2-git from tests/requirements-Windows.txt ships a CA bundle from 2015
+          # that fails to verify github.com; point it at the env's current bundle instead.
+          $caBundle = "${env:CONDA_PREFIX}\Library\ssl\cacert.pem"
+          if (-not (Test-Path $caBundle)) { throw "CA bundle not found: $caBundle" }
+          $env:GIT_SSL_CAINFO = $caBundle
+
           $pytestArgs = @(
             '--cov=conda_build'
             "--basetemp=${env:RUNNER_TEMP}"
