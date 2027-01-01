@@ -94,21 +94,21 @@ class BuildLockError(CondaBuildException):
     """Raised when we failed to acquire a lock."""
 
 
-class OverLinkingError(RuntimeError, CondaBuildException):
+class OverLinkingError(CondaBuildException, RuntimeError):
     def __init__(self, error, *args):
         self.error = error
         self.msg = f"overlinking check failed \n{error}"
         super().__init__(self.msg)
 
 
-class OverDependingError(RuntimeError, CondaBuildException):
+class OverDependingError(CondaBuildException, RuntimeError):
     def __init__(self, error, *args):
         self.error = error
         self.msg = f"overdepending check failed \n{error}"
         super().__init__(self.msg)
 
 
-class RunPathError(RuntimeError, CondaBuildException):
+class RunPathError(CondaBuildException, RuntimeError):
     def __init__(self, error, *args):
         self.error = error
         self.msg = f"runpaths check failed \n{error}"
