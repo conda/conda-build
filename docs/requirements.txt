@@ -1,9 +1,9 @@
 Pillow==13.0.0
-PyYAML==6.0.4
+PyYAML==6.0.5
 Sphinx==9.2.0
 conda-sphinx-theme==0.5.0
-linkify-it-py==2.2.0
-myst-parser==5.2.0
+linkify-it-py==2.2.3
+myst-parser==5.2.1
 pylint<5
 requests==2.34.2
 ruamel.yaml==0.19.1
